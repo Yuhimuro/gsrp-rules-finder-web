@@ -8,9 +8,138 @@
     "https://github.com/Yuhimuro/gsrp-rules-finder-updates/releases/latest";
 
   const STORAGE_KEY = "gsrp_web_state_v1";
+  const ACCOUNTS_KEY = "gsrp_web_accounts_v1";
+  const SESSION_KEY = "gsrp_web_session_v1";
+
+  const FACTIONS = [
+    {
+      id: "civilian",
+      name: "Гражданский",
+      short: "Гражданский",
+      icon: "👤",
+      color: "#eab308",
+      docs: [],
+      homeCards: [
+        { ic: "📜", title: "Общие правила", desc: "Базовые правила сервера и наказания.", doc: "Общие правила" },
+        { ic: "⚖", title: "Уголовный Кодекс", desc: "Статьи, преступления и сроки наказаний.", doc: "Уголовный Кодекс" },
+        { ic: "🤖", title: "ИИ-помощник (Бесплатно)", desc: "Задай ситуацию — ИИ найдёт статьи и даст вердикт.", view: "chat" },
+        { ic: "📝", title: "Тесты", desc: "Проверь знание уставов, УК и RP-терминов.", view: "quiz" },
+        { ic: "🔍", title: "Умный поиск", desc: "Аббревиатуры (ук, ак, пк), сленг (дм, рдм) и голос.", view: "search" },
+        { ic: "🛡", title: "Привязать фракцию", desc: "Войди или зарегистрируйся, чтобы открыть раздел своей фракции.", action: "auth" },
+      ],
+    },
+    {
+      id: "police",
+      name: "Полиция (PPD)",
+      short: "Полиция",
+      icon: "🚓",
+      color: "#3b82f6",
+      docs: ["Устав Полиции/SWAT", "Правила Полиции", "Процессуальный Кодекс", "Дорожный Кодекс", "Закон \"Об обороте вооружения\"", "Полиция"],
+      homeCards: [
+        { ic: "📘", title: "Устав Полиции/SWAT", desc: "Права, обязанности и субординация сотрудников.", doc: "Устав Полиции/SWAT" },
+        { ic: "🚓", title: "Правила Полиции", desc: "Патрулирование, задержания и регламент PPD.", doc: "Правила Полиции" },
+        { ic: "⚖", title: "Процессуальный Кодекс", desc: "Задержание, обыск, права и порядок ареста.", doc: "Процессуальный Кодекс" },
+        { ic: "📕", title: "Уголовный Кодекс", desc: "Статьи и сроки лишения свободы.", doc: "Уголовный Кодекс" },
+        { ic: "📝", title: "Тесты PPD", desc: "Проверь знание устава, ПК и УК.", view: "quiz" },
+        { ic: "🤖", title: "ИИ-помощник", desc: "Быстрый разбор RP-ситуации по законам.", view: "chat" },
+      ],
+    },
+    {
+      id: "swat",
+      name: "SWAT",
+      short: "SWAT",
+      icon: "🛡",
+      color: "#60a5fa",
+      docs: ["Устав Полиции/SWAT", "Правила SWAT", "Рейды/обыски", "Закон \"О закрытых и охраняемых территориях\"", "SWAT"],
+      homeCards: [
+        { ic: "🛡", title: "Правила SWAT", desc: "Спецоперации, штурм и работа спецподразделения.", doc: "Правила SWAT" },
+        { ic: "📘", title: "Устав Полиции/SWAT", desc: "Права, обязанности и дисциплина.", doc: "Устав Полиции/SWAT" },
+        { ic: "⚔", title: "Рейды / Обыски", desc: "Регламент штурмов и обысков.", doc: "Рейды/обыски" },
+        { ic: "⚖", title: "Уголовный Кодекс", desc: "Квалификация преступлений и сроки.", doc: "Уголовный Кодекс" },
+        { ic: "📝", title: "Тесты", desc: "Проверка знаний устава и кодексов.", view: "quiz" },
+        { ic: "🤖", title: "ИИ-помощник", desc: "Разбор сложных ситуаций за секунду.", view: "chat" },
+      ],
+    },
+    {
+      id: "guard",
+      name: "Гвардия (PNG)",
+      short: "Гвардия",
+      icon: "🪖",
+      color: "#22c55e",
+      docs: ["Устав Гвардии", "Правила Гвардии", "Конвоирование поставок", "Закон \"О закрытых и охраняемых территориях\"", "Гвардия"],
+      homeCards: [
+        { ic: "🪖", title: "Устав Гвардии", desc: "Дисциплина, служба и обязанности бойцов.", doc: "Устав Гвардии" },
+        { ic: "📋", title: "Правила Гвардии", desc: "КПП, охрана базы и патрули.", doc: "Правила Гвардии" },
+        { ic: "🚛", title: "Конвоирование поставок", desc: "Сопровождение и защита колонны.", doc: "Конвоирование поставок" },
+        { ic: "🚫", title: "Закрытые территории", desc: "Закон о пропускном режиме и ЗОТ.", doc: "Закон \"О закрытых и охраняемых территориях\"" },
+        { ic: "📝", title: "Тесты", desc: "Проверь знание устава и правил.", view: "quiz" },
+        { ic: "🤖", title: "ИИ-помощник", desc: "Быстрый разбор спорной ситуации.", view: "chat" },
+      ],
+    },
+    {
+      id: "medic",
+      name: "Медики (EMS)",
+      short: "EMS",
+      icon: "🚑",
+      color: "#ef4444",
+      docs: ["Устав Медиков", "Правила Медиков", "Этический кодекс", "Медики"],
+      homeCards: [
+        { ic: "🚑", title: "Устав Медиков", desc: "Обязанности, лечение и регламент EMS.", doc: "Устав Медиков" },
+        { ic: "📋", title: "Правила Медиков", desc: "Вызовы, реанимация и поведение на дежурстве.", doc: "Правила Медиков" },
+        { ic: "📜", title: "Этический кодекс", desc: "Общение, субординация и дресс-код.", doc: "Этический кодекс" },
+        { ic: "📖", title: "Общие правила", desc: "Базовые правила сервера.", doc: "Общие правила" },
+        { ic: "📝", title: "Тесты", desc: "Проверка знаний устава.", view: "quiz" },
+        { ic: "🤖", title: "ИИ-помощник", desc: "Разбор ситуации по базе правил.", view: "chat" },
+      ],
+    },
+    {
+      id: "gov",
+      name: "Правительство / Суд",
+      short: "GOV / Суд",
+      icon: "🏛",
+      color: "#f59e0b",
+      docs: [
+        "Устав Правительства",
+        "Правила Правительства",
+        "Устав Охраны",
+        "Конституция",
+        "Закон \"О прокурорской деятельности\"",
+        "Закон \"О работе судебной системы\"",
+        "Закон \"О системе ордеров\"",
+        "Закон \"Об адвокатской деятельности\"",
+      ],
+      homeCards: [
+        { ic: "🏛", title: "Устав Правительства", desc: "Структура, полномочия и обязанности GOV.", doc: "Устав Правительства" },
+        { ic: "📜", title: "Конституция", desc: "Основной закон и права граждан.", doc: "Конституция" },
+        { ic: "⚖", title: "Судебная система", desc: "Порядок рассмотрения дел и исков.", doc: "Закон \"О работе судебной системы\"" },
+        { ic: "📑", title: "Система ордеров", desc: "Законные основания и выдача ордеров.", doc: "Закон \"О системе ордеров\"" },
+        { ic: "📝", title: "Тесты", desc: "Проверь знание законодательства.", view: "quiz" },
+        { ic: "🤖", title: "ИИ-помощник", desc: "Юридический разбор ситуации по базе.", view: "chat" },
+      ],
+    },
+    {
+      id: "mafia",
+      name: "Мафия / Крайм",
+      short: "Крайм",
+      icon: "🕶",
+      color: "#a855f7",
+      docs: ["Правила Мафии", "Банки/Капты/Аирдропы/PVP", "Рейды/обыски", "Итальянская Мафия", "Русская Мафия", "Японская Мафия"],
+      homeCards: [
+        { ic: "🕶", title: "Правила Мафии", desc: "Ограбления, похищения и регламент крайма.", doc: "Правила Мафии" },
+        { ic: "💥", title: "Банки / Капты / PVP", desc: "Аирдропы, войны и ограбления банков.", doc: "Банки/Капты/Аирдропы/PVP" },
+        { ic: "⚔", title: "Рейды / Обыски", desc: "Правила защиты и нападения при рейдах.", doc: "Рейды/обыски" },
+        { ic: "📜", title: "Общие правила", desc: "Базовые ограничения и наказания.", doc: "Общие правила" },
+        { ic: "📝", title: "Тесты", desc: "Проверь знание правил крайма.", view: "quiz" },
+        { ic: "🤖", title: "ИИ-помощник", desc: "Проверь ситуацию на нарушение правил.", view: "chat" },
+      ],
+    },
+  ];
+  const FACTION_MAP = new Map(FACTIONS.map((f) => [f.id, f]));
+
   const DEFAULT_STATE = {
-    userName: "Игрок GSRP",
-    userRole: "Гражданский",
+    userName: "Гость",
+    faction: "civilian",
+    rank: "",
     theme: "gold",
     favorites: [],
     chatProvider: "puter",
@@ -81,7 +210,10 @@
   };
 
   // Global app state
+  let accounts = loadAccounts();
+  let currentUserId = loadSessionId();
   let state = loadState();
+  let regSelectedFaction = "civilian";
   let DATA = { pages: [], rules: [], exported_at: "", app_version: "1.0.0" };
   let CFG = null;
   let PAGES_BY_TITLE = new Map();
@@ -107,17 +239,113 @@
   // Helpers
   const $ = (id) => document.getElementById(id);
 
+  function loadAccounts() {
+    try {
+      const raw = localStorage.getItem(ACCOUNTS_KEY);
+      if (raw) return JSON.parse(raw) || {};
+    } catch (_) {}
+    return {};
+  }
+
+  function saveAccounts() {
+    try {
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+    } catch (_) {}
+  }
+
+  function loadSessionId() {
+    try {
+      const sid = localStorage.getItem(SESSION_KEY) || "";
+      return sid && accounts[sid] ? sid : "";
+    } catch (_) {}
+    return "";
+  }
+
+  function saveSessionId(sid) {
+    currentUserId = sid || "";
+    try {
+      if (currentUserId) localStorage.setItem(SESSION_KEY, currentUserId);
+      else localStorage.removeItem(SESSION_KEY);
+    } catch (_) {}
+  }
+
+  function getFaction(id) {
+    return FACTION_MAP.get(id) || FACTIONS[0];
+  }
+
+  function getRoleDisplay() {
+    const fac = getFaction(state.faction);
+    if (fac.id === "civilian") return "Гражданский";
+    return state.rank ? `${fac.name} • ${state.rank}` : fac.name;
+  }
+
+  async function hashPassword(password, salt) {
+    const input = `${salt}::${password}`;
+    if (window.crypto?.subtle) {
+      const buf = new TextEncoder().encode(input);
+      const dig = await window.crypto.subtle.digest("SHA-256", buf);
+      return [...new Uint8Array(dig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    // Simple non-crypto fallback only for environments without Web Crypto
+    let h = 2166136261;
+    for (let i = 0; i < input.length; i++) {
+      h ^= input.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return `fb_${(h >>> 0).toString(16)}`;
+  }
+
+  function randomSalt() {
+    if (window.crypto?.getRandomValues) {
+      const arr = new Uint8Array(12);
+      window.crypto.getRandomValues(arr);
+      return [...arr].map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    return `${Date.now().toString(16)}${Math.random().toString(16).slice(2, 10)}`;
+  }
+
   function loadState() {
+    const acc = currentUserId ? accounts[currentUserId] : null;
+    if (acc) {
+      return {
+        ...DEFAULT_STATE,
+        ...(acc.data || {}),
+        userName: acc.nick,
+        faction: acc.faction || "civilian",
+        rank: acc.rank || "",
+      };
+    }
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return { ...DEFAULT_STATE, ...JSON.parse(raw) };
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return { ...DEFAULT_STATE, ...parsed, userName: parsed.userName || "Гость" };
+      }
     } catch (_) {}
     return { ...DEFAULT_STATE };
   }
 
   function saveState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (currentUserId && accounts[currentUserId]) {
+        accounts[currentUserId].nick = state.userName;
+        accounts[currentUserId].faction = state.faction;
+        accounts[currentUserId].rank = state.rank;
+        accounts[currentUserId].data = {
+          theme: state.theme,
+          favorites: state.favorites,
+          chatProvider: state.chatProvider,
+          chatModel: state.chatModel,
+          byokProvider: state.byokProvider,
+          byokModel: state.byokModel,
+          byokKey: state.byokKey,
+          byokUrl: state.byokUrl,
+          quizBest: state.quizBest,
+        };
+        saveAccounts();
+      } else {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
     } catch (_) {}
   }
 
@@ -666,6 +894,22 @@
     }
     html += `</div></div>`;
 
+    // Выделенный блок "Моя фракция", если аккаунт привязан к фракции (как на референсе)
+    const fac = getFaction(state.faction);
+    if (fac.id !== "civilian" && fac.docs.length) {
+      html += `<div class="nav-group faction-nav" style="--fac-color:${fac.color};">
+        <button class="nav-group-hdr" type="button"><span>${fac.icon} Фракция • ${esc(fac.short)}</span><span class="chev">▾</span></button>
+        <div class="nav-items">`;
+      for (const title of fac.docs) {
+        if (!PAGES_BY_TITLE.has(title)) continue;
+        html += `<button class="nav-item" data-doc="${esc(title)}" title="${esc(title)}">
+          <span class="nav-ic">📌</span>
+          <span class="nav-lbl">${esc(title)}</span>
+        </button>`;
+      }
+      html += `</div></div>`;
+    }
+
     const grouped = new Map();
     for (const p of DATA.pages) {
       if (p.category === "Главная") continue;
@@ -872,19 +1116,43 @@
 
   // Home View
   function renderHome() {
-    $("homeGreeting").textContent = `Добро пожаловать, ${state.userName}`;
-    $("homeRole").textContent = state.userRole;
-    $("headerUserName").textContent = state.userName;
-    $("headerUserRole").textContent = state.userRole;
+    const fac = getFaction(state.faction);
+    const roleLabel = getRoleDisplay();
+    const isLogged = Boolean(currentUserId && accounts[currentUserId]);
 
-    const cards = [
-      { ic: "⚖", title: "Уголовный Кодекс", desc: "Статьи, преступления и сроки наказаний.", action: () => openDoc("Уголовный Кодекс") },
-      { ic: "📜", title: "Общие правила", desc: "Базовые правила сервера и наказания.", action: () => openDoc("Общие правила") },
-      { ic: "🤖", title: "ИИ-помощник (Бесплатно)", desc: "Задай ситуацию — ИИ найдёт статьи и даст вердикт.", action: () => showView("chat") },
-      { ic: "📝", title: "Тесты", desc: "Проверь знание уставов, УК и RP-терминов.", action: () => showView("quiz") },
-      { ic: "🔍", title: "Умный поиск", desc: "Аббревиатуры (ук, ак, пк), сленг (дм, рдм) и голос.", action: () => showView("search") },
-      { ic: "🛡", title: "Устав / Полиция", desc: "Правила полиции, процессуальный и дорожный кодексы.", action: () => openDoc("Правила Полиции") },
-    ];
+    $("homeGreeting").textContent = `Добро пожаловать, ${state.userName}`;
+    $("homeRole").textContent = roleLabel;
+    $("homeRole").style.color = fac.color;
+    $("homeAuthHint").innerHTML = isLogged
+      ? ""
+      : `(<a href="#" id="homeSignInLink">Войти или привязать фракцию</a>)`;
+    $("homeSignInLink")?.addEventListener("click", (e) => {
+      e.preventDefault();
+      openAuthModal("register");
+    });
+
+    $("headerUserName").textContent = state.userName;
+    $("headerUserRole").textContent = fac.short;
+    $("headerUserRole").style.color = fac.color;
+    const authBtn = $("headerAuthBtn");
+    if (isLogged) {
+      authBtn.textContent = "Выйти";
+      authBtn.className = "btn btn-sm btn-ghost";
+    } else {
+      authBtn.textContent = "Войти";
+      authBtn.className = "btn btn-sm btn-accent";
+    }
+
+    const cards = fac.homeCards.map((c) => ({
+      ic: c.ic,
+      title: c.title,
+      desc: c.desc,
+      action: () => {
+        if (c.doc) openDoc(c.doc);
+        else if (c.view) showView(c.view);
+        else if (c.action === "auth") openAuthModal("register");
+      },
+    }));
 
     const grid = $("homeQuickCards");
     grid.innerHTML = cards
@@ -1418,9 +1686,143 @@
     saveState();
   }
 
+  // Auth Modal & Accounts
+  function populateFactionUI() {
+    const sel = $("setUserFaction");
+    if (sel) {
+      sel.innerHTML = FACTIONS.map((f) => `<option value="${f.id}">${f.icon} ${esc(f.name)}</option>`).join("");
+    }
+    const grid = $("regFactionGrid");
+    if (grid) {
+      grid.innerHTML = FACTIONS.map(
+        (f) => `<button type="button" class="faction-pick ${f.id === regSelectedFaction ? "active" : ""}" data-fac-pick="${f.id}" style="--fac-color:${f.color}">
+          <span class="fac-dot"></span><span>${f.icon} ${esc(f.name)}</span>
+        </button>`
+      ).join("");
+      grid.querySelectorAll("[data-fac-pick]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          regSelectedFaction = btn.dataset.facPick;
+          grid.querySelectorAll("[data-fac-pick]").forEach((b) => b.classList.toggle("active", b === btn));
+          $("regRankWrap").style.display = regSelectedFaction === "civilian" ? "none" : "flex";
+        });
+      });
+    }
+  }
+
+  function openAuthModal(tab = "login") {
+    $("authError").classList.remove("show");
+    $("authError").textContent = "";
+    switchAuthTab(tab);
+    $("authModal").classList.add("open");
+    $("authModal").setAttribute("aria-hidden", "false");
+    setTimeout(() => {
+      if (tab === "login") $("loginNick").focus();
+      else $("regNick").focus();
+    }, 60);
+  }
+
+  function closeAuthModal() {
+    $("authModal").classList.remove("open");
+    $("authModal").setAttribute("aria-hidden", "true");
+  }
+
+  function switchAuthTab(tab) {
+    document.querySelectorAll("[data-auth-tab]").forEach((b) => b.classList.toggle("active", b.dataset.authTab === tab));
+    $("authLoginForm").style.display = tab === "login" ? "block" : "none";
+    $("authRegForm").style.display = tab === "register" ? "block" : "none";
+    $("authError").classList.remove("show");
+  }
+
+  function showAuthError(msg) {
+    const el = $("authError");
+    el.textContent = msg;
+    el.classList.add("show");
+  }
+
+  function activateAccount(accId) {
+    saveSessionId(accId);
+    state = loadState();
+    chatHistory = [];
+    buildSidebar();
+    syncSettingsUI();
+    renderHome();
+    if (currentView === "favorites") renderFavorites();
+  }
+
+  function logoutAccount() {
+    saveSessionId("");
+    state = loadState();
+    chatHistory = [];
+    buildSidebar();
+    syncSettingsUI();
+    renderHome();
+    toast("Ты вышел из аккаунта (режим Гражданский / Гость)");
+  }
+
+  function renderSettingsAccounts() {
+    const isLogged = Boolean(currentUserId && accounts[currentUserId]);
+    const fac = getFaction(state.faction);
+    $("settingsLoginBtn").style.display = isLogged ? "none" : "inline-flex";
+    $("settingsLogoutBtn").style.display = isLogged ? "inline-flex" : "none";
+    $("setRankField").style.display = fac.id === "civilian" ? "none" : "flex";
+
+    $("settingsAccountSummary").innerHTML = isLogged
+      ? `<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span style="font-size:15px; font-weight:800;">${esc(state.userName)}</span>
+          <span class="fac-badge" style="color:${fac.color}; border-color:${fac.color}55;">${fac.icon} ${esc(fac.name)}${state.rank ? " • " + esc(state.rank) : ""}</span>
+        </div>`
+      : `<div style="color:var(--text-muted); font-size:13px;">Сейчас активен гостевой режим (<strong>Гражданский</strong>). Войди или зарегистрируйся, чтобы закрепить аккаунт за фракцией и сохранять избранное отдельно.</div>`;
+
+    const ids = Object.keys(accounts);
+    const wrap = $("savedAccountsWrap");
+    if (!ids.length) {
+      wrap.innerHTML = "";
+      return;
+    }
+    wrap.innerHTML = `<div style="font-size:12px; font-weight:700; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.06em; margin-top:6px;">Аккаунты на этом устройстве (${ids.length})</div>` +
+      ids.map((id) => {
+        const a = accounts[id];
+        const af = getFaction(a.faction);
+        const cur = id === currentUserId;
+        return `<div class="account-row ${cur ? "current" : ""}">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong>${esc(a.nick)}</strong>
+            <span class="fac-badge" style="color:${af.color}; border-color:${af.color}55;">${af.icon} ${esc(af.short)}${a.rank ? " • " + esc(a.rank) : ""}</span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            ${cur ? `<span class="chip chip-accent">Активен</span>` : `<button class="btn btn-sm btn-ghost" data-acc-switch="${esc(id)}">Переключиться</button>`}
+            <button class="btn btn-sm btn-danger" data-acc-del="${esc(id)}" title="Удалить аккаунт">🗑</button>
+          </div>
+        </div>`;
+      }).join("");
+
+    wrap.querySelectorAll("[data-acc-switch]").forEach((b) => {
+      b.addEventListener("click", () => {
+        activateAccount(b.dataset.accSwitch);
+        toast(`Вход выполнен: ${state.userName}`);
+      });
+    });
+    wrap.querySelectorAll("[data-acc-del]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const id = b.dataset.accDel;
+        delete accounts[id];
+        saveAccounts();
+        if (id === currentUserId) {
+          saveSessionId("");
+          state = loadState();
+        }
+        buildSidebar();
+        syncSettingsUI();
+        renderHome();
+        toast("Аккаунт удалён");
+      });
+    });
+  }
+
   function syncSettingsUI() {
     $("setUserName").value = state.userName;
-    $("setUserRole").value = state.userRole;
+    $("setUserFaction").value = getFaction(state.faction).id;
+    $("setUserRank").value = state.rank || "";
     $("setByokProvider").value = state.byokProvider;
     $("setByokModel").value = state.byokModel;
     $("setByokKey").value = state.byokKey;
@@ -1428,6 +1830,7 @@
     $("chatProviderSelect").value = state.chatProvider;
     applyTheme(state.theme);
     syncChatModelOptions();
+    renderSettingsAccounts();
   }
 
   // Populate Category Select
@@ -1445,6 +1848,96 @@
     $("sidebarBackdrop").addEventListener("click", closeMobileSidebar);
     $("brandHomeBtn").addEventListener("click", () => showView("home"));
     $("userProfileBtn").addEventListener("click", () => showView("settings"));
+    $("headerAuthBtn").addEventListener("click", () => {
+      if (currentUserId && accounts[currentUserId]) logoutAccount();
+      else openAuthModal("login");
+    });
+    $("settingsLoginBtn").addEventListener("click", () => openAuthModal("register"));
+    $("settingsLogoutBtn").addEventListener("click", logoutAccount);
+    $("authCloseBtn").addEventListener("click", closeAuthModal);
+    $("authGuestBtn").addEventListener("click", () => {
+      closeAuthModal();
+      if (currentUserId) logoutAccount();
+    });
+    $("authModal").addEventListener("click", (e) => {
+      if (e.target === $("authModal")) closeAuthModal();
+    });
+    document.querySelectorAll("[data-auth-tab]").forEach((b) => {
+      b.addEventListener("click", () => switchAuthTab(b.dataset.authTab));
+    });
+
+    // Login submit
+    $("authLoginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nick = $("loginNick").value.trim();
+      const pass = $("loginPass").value;
+      const key = nick.toLowerCase();
+      const acc = accounts[key];
+      if (!acc) {
+        showAuthError("Аккаунт с таким ником не найден. Перейди на вкладку «Регистрация».");
+        return;
+      }
+      const hashed = await hashPassword(pass, acc.salt);
+      if (hashed !== acc.passHash) {
+        showAuthError("Неверный пароль.");
+        return;
+      }
+      $("loginPass").value = "";
+      closeAuthModal();
+      activateAccount(key);
+      toast(`С возвращением, ${acc.nick}!`);
+    });
+
+    // Register submit
+    $("authRegForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nick = $("regNick").value.trim();
+      const pass = $("regPass").value;
+      const rank = regSelectedFaction === "civilian" ? "" : $("regRank").value.trim();
+      if (nick.length < 2) {
+        showAuthError("Ник должен быть минимум 2 символа.");
+        return;
+      }
+      if (pass.length < 4) {
+        showAuthError("Пароль должен быть минимум 4 символа.");
+        return;
+      }
+      const key = nick.toLowerCase();
+      if (accounts[key]) {
+        showAuthError("Такой ник уже зарегистрирован — войди во вкладке «Вход».");
+        return;
+      }
+      const salt = randomSalt();
+      const passHash = await hashPassword(pass, salt);
+      accounts[key] = {
+        nick,
+        salt,
+        passHash,
+        faction: regSelectedFaction,
+        rank,
+        createdAt: new Date().toISOString(),
+        data: {
+          theme: state.theme,
+          favorites: [],
+          chatProvider: state.chatProvider,
+          chatModel: state.chatModel,
+          byokProvider: state.byokProvider,
+          byokModel: state.byokModel,
+          byokKey: state.byokKey,
+          byokUrl: state.byokUrl,
+          quizBest: {},
+        },
+      };
+      saveAccounts();
+      $("regPass").value = "";
+      closeAuthModal();
+      activateAccount(key);
+      toast(`Аккаунт «${nick}» создан (${getFaction(regSelectedFaction).name})!`);
+    });
+
+    $("setUserFaction").addEventListener("change", (e) => {
+      $("setRankField").style.display = e.target.value === "civilian" ? "none" : "flex";
+    });
 
     document.querySelectorAll("[data-go]").forEach((b) => {
       b.addEventListener("click", () => showView(b.dataset.go));
@@ -1476,6 +1969,7 @@
         $("topSearchInput").focus();
         $("topSearchInput").select();
       } else if (e.key === "Escape") {
+        closeAuthModal();
         closeMobileSidebar();
       }
     });
@@ -1624,24 +2118,34 @@
       if (def) $("setByokModel").value = def;
     });
     $("saveSettingsBtn").addEventListener("click", () => {
-      state.userName = $("setUserName").value.trim() || "Игрок GSRP";
-      state.userRole = $("setUserRole").value;
+      const newNick = $("setUserName").value.trim() || "Гость";
+      const newFac = $("setUserFaction").value || "civilian";
+      const newRank = newFac === "civilian" ? "" : $("setUserRank").value.trim();
+      state.userName = newNick;
+      state.faction = newFac;
+      state.rank = newRank;
       state.byokProvider = $("setByokProvider").value;
       state.byokModel = $("setByokModel").value.trim();
       state.byokKey = $("setByokKey").value.trim();
       state.byokUrl = $("setByokUrl").value.trim() || "http://127.0.0.1:11435";
       saveState();
+      buildSidebar();
       syncChatModelOptions();
+      renderSettingsAccounts();
       renderHome();
-      toast("Настройки сохранены ✓");
+      toast("Настройки и фракция сохранены ✓");
     });
     $("resetLocalDataBtn").addEventListener("click", () => {
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(ACCOUNTS_KEY);
+      localStorage.removeItem(SESSION_KEY);
+      accounts = {};
+      currentUserId = "";
       state = { ...DEFAULT_STATE };
       syncSettingsUI();
       buildSidebar();
       renderHome();
-      toast("Локальные данные сброшены");
+      toast("Локальные данные и аккаунты сброшены");
     });
   }
 
@@ -1656,6 +2160,7 @@
       CFG = await cfgResp.json();
       buildIndex();
       populateSearchCats();
+      populateFactionUI();
       initQuizOptions();
       buildSidebar();
       syncSettingsUI();
