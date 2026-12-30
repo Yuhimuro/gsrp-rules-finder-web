@@ -156,10 +156,11 @@
               <select class="select-ctrl" id="chatProviderSelect">
                 <option value="puter">🆓 Бесплатный ИИ (Puter.js — без ключа)</option>
                 <option value="local_smart">⚡ Встроенный разбор (мгновенно, без входа)</option>
-                <option value="byok">🔑 Свой API-ключ (Gemini / Groq / OpenRouter / др.)</option>
+                <option value="byok">🔑 Свой API-ключ (Gemini / OpenRouter / Groq / др.)</option>
                 <option value="ollama">🖥 Локальная Ollama (127.0.0.1)</option>
               </select>
-              <select class="select-ctrl" id="chatModelSelect" title="Модель"></select>
+              <select class="select-ctrl" id="chatModelSelect" title="Модель" style="max-width:250px;"></select>
+              <button class="btn btn-sm btn-ghost" id="chatRefreshModelsBtn" title="Обновить список доступных моделей">🔄</button>
             </div>
             <div style="display:flex; gap:6px; align-items:center;">
               <button class="btn btn-sm btn-ghost" data-go="settings">⚙ Настройки ИИ</button>
@@ -280,9 +281,12 @@
               <select class="select-ctrl" id="setUserFaction"></select>
             </div>
             <div class="field" id="setRankField">
-              <label for="setUserRank">Звание / должность (необязательно)</label>
-              <input class="text-ctrl" id="setUserRank" placeholder="Например: Офицер, Капитан, Лидер" />
+              <label for="setUserRank">Звание / должность (по фракции)</label>
+              <select class="select-ctrl" id="setUserRank"></select>
             </div>
+          </div>
+          <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+            <button class="btn btn-accent" id="saveAccountBtn">✓ Сохранить аккаунт и фракцию</button>
           </div>
           <div style="margin-top:14px;" id="savedAccountsWrap"></div>
           <small style="display:block; margin-top:10px; color:var(--text-dim);">
@@ -313,29 +317,42 @@
         </div>
 
         <div class="panel">
-          <div class="panel-title"><span>🤖 Настройки ИИ (хранятся только в твоём браузере)</span></div>
+          <div class="panel-title">
+            <span>🤖 Настройки ИИ (хранятся только в твоём браузере)</span>
+            <button class="btn btn-sm btn-ghost" id="settingsRefreshPuterBtn">🔄 Загрузить модели Puter</button>
+          </div>
           <p style="margin:0 0 12px; color:var(--text-muted); font-size:13px;">
-            По умолчанию работает <strong>Puter.js</strong> (бесплатный ИИ без API-ключей на сайте) и <strong>Встроенный разбор</strong>.
-            Если хочешь использовать свой ключ Gemini / Groq / OpenRouter / DeepSeek / Claude / Grok — введи его ниже.
-            Ключ никуда не отправляется на GitHub и остаётся только в <code>localStorage</code> твоего браузера.
+            Ниже — актуальный список всех ИИ, которые работают <strong>прямо на сайте из браузера</strong>.
+            Твои API-ключи никуда не отправляются на GitHub и хранятся только в <code>localStorage</code> твоего браузера.
           </p>
+
+          <div class="field" style="margin-bottom:14px;">
+            <label>Доступные ИИ на сайте (нажми на карточку, чтобы выбрать)</label>
+            <div class="ai-catalog-grid" id="aiCatalogGrid"></div>
+          </div>
+
           <div class="form-grid">
             <div class="field">
               <label for="setByokProvider">Провайдер (для режима «Свой API-ключ»)</label>
               <select class="select-ctrl" id="setByokProvider">
-                <option value="gemini">Google Gemini</option>
-                <option value="groq">Groq (быстрый)</option>
-                <option value="openrouter">OpenRouter (много бесплатных моделей)</option>
+                <option value="gemini">Google Gemini (есть free tier)</option>
+                <option value="openrouter">OpenRouter (много бесплатных :free моделей)</option>
+                <option value="groq">Groq (быстрый, есть free tier)</option>
+                <option value="grok">xAI Grok</option>
+                <option value="claude">Anthropic Claude (в браузере)</option>
+                <option value="openai">OpenAI / ChatGPT</option>
                 <option value="deepseek">DeepSeek</option>
-                <option value="grok">Grok (xAI)</option>
-                <option value="openai">OpenAI</option>
-                <option value="mistral">Mistral</option>
+                <option value="mistral">Mistral AI</option>
                 <option value="custom">Свой OpenAI-совместимый URL</option>
               </select>
             </div>
             <div class="field">
-              <label for="setByokModel">Модель</label>
-              <input class="text-ctrl" id="setByokModel" placeholder="Например: gemini-2.5-flash-lite" />
+              <label for="setByokModelSelect">Выбор модели</label>
+              <select class="select-ctrl" id="setByokModelSelect"></select>
+            </div>
+            <div class="field">
+              <label for="setByokModel">ID модели (можно вписать вручную)</label>
+              <input class="text-ctrl" id="setByokModel" placeholder="Например: gemini-3.5-flash-lite" />
             </div>
             <div class="field">
               <label for="setByokKey">API-ключ (локально в браузере)</label>
@@ -348,7 +365,7 @@
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:16px;">
             <button class="btn btn-danger btn-sm" id="resetLocalDataBtn">Сбросить локальные данные</button>
-            <button class="btn btn-accent" id="saveSettingsBtn">✓ Сохранить настройки</button>
+            <button class="btn btn-accent" id="saveSettingsBtn">✓ Сохранить настройки ИИ</button>
           </div>
         </div>
       </section>
@@ -395,8 +412,8 @@
           <div class="faction-grid" id="regFactionGrid"></div>
         </div>
         <div class="field" id="regRankWrap" style="margin-bottom:14px; display:none;">
-          <label for="regRank">Звание / должность (необязательно)</label>
-          <input class="text-ctrl" id="regRank" placeholder="Например: Кадет, Офицер, Сержант" />
+          <label for="regRank">Звание / должность (по фракции)</label>
+          <select class="select-ctrl" id="regRank"></select>
         </div>
         <button class="btn btn-accent" type="submit" style="width:100%;">Создать аккаунт и войти</button>
       </form>
