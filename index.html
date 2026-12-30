@@ -331,9 +331,9 @@
             <div class="ai-catalog-grid" id="aiCatalogGrid"></div>
           </div>
 
-          <div class="form-grid">
-            <div class="field">
-              <label for="setByokProvider">Провайдер (для режима «Свой API-ключ»)</label>
+          <div class="form-grid" id="aiSettingsFormGrid">
+            <div class="field" id="fieldAiProvider">
+              <label for="setByokProvider">Провайдер</label>
               <select class="select-ctrl" id="setByokProvider">
                 <option value="gemini">Google Gemini (есть free tier)</option>
                 <option value="openrouter">OpenRouter (много бесплатных :free моделей)</option>
@@ -345,22 +345,26 @@
                 <option value="mistral">Mistral AI</option>
                 <option value="custom">Свой OpenAI-совместимый URL</option>
               </select>
+              <small class="field-lock-hint" id="hintAiProvider"></small>
             </div>
-            <div class="field">
+            <div class="field" id="fieldAiModelSelect">
               <label for="setByokModelSelect">Выбор модели</label>
               <select class="select-ctrl" id="setByokModelSelect"></select>
+              <small class="field-lock-hint" id="hintAiModel"></small>
             </div>
-            <div class="field">
+            <div class="field" id="fieldAiModel">
               <label for="setByokModel">ID модели (можно вписать вручную)</label>
               <input class="text-ctrl" id="setByokModel" placeholder="Например: gemini-3.5-flash-lite" />
             </div>
-            <div class="field">
+            <div class="field" id="fieldAiKey">
               <label for="setByokKey">API-ключ (локально в браузере)</label>
               <input class="text-ctrl" id="setByokKey" type="password" placeholder="Вставь свой API-ключ..." />
+              <small class="field-lock-hint" id="hintAiKey"></small>
             </div>
-            <div class="field">
-              <label for="setByokUrl">Base URL (для Ollama / Custom)</label>
+            <div class="field" id="fieldAiUrl">
+              <label for="setByokUrl">Base URL</label>
               <input class="text-ctrl" id="setByokUrl" placeholder="http://127.0.0.1:11435" />
+              <small class="field-lock-hint" id="hintAiUrl"></small>
             </div>
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:16px;">
