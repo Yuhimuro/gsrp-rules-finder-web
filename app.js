@@ -152,9 +152,10 @@
     chatProvider: "puter",
     chatModel: "gpt-4o-mini",
     byokProvider: "gemini",
-    byokModel: "gemini-2.5-flash-lite",
+    byokModel: "gemini-3.5-flash-lite",
     byokKey: "",
     byokUrl: "http://127.0.0.1:11435",
+    providerConfigs: {},
     quizBest: {},
   };
 
@@ -429,6 +430,7 @@
           byokModel: state.byokModel,
           byokKey: state.byokKey,
           byokUrl: state.byokUrl,
+          providerConfigs: state.providerConfigs || {},
           quizBest: state.quizBest,
         };
         saveAccounts();
@@ -1356,40 +1358,85 @@
       .join("");
   }
 
+  // Per-provider isolated config helpers
+  function ensureProviderConfigs() {
+    if (!state.providerConfigs || typeof state.providerConfigs !== "object") {
+      state.providerConfigs = {};
+    }
+    return state.providerConfigs;
+  }
+
+  function getProviderCfg(key) {
+    const cfgs = ensureProviderConfigs();
+    if (!cfgs[key]) {
+      if (key === "puter") {
+        cfgs[key] = { model: state.chatModel || PUTER_MODELS[0][0], key: "", url: "" };
+      } else if (key === "ollama") {
+        cfgs[key] = { model: OLLAMA_MODELS[0], key: "", url: "http://127.0.0.1:11435" };
+      } else if (key === "local_smart") {
+        cfgs[key] = { model: "", key: "", url: "" };
+      } else {
+        const bp = BYOK_ENDPOINTS[key] || BYOK_ENDPOINTS.gemini;
+        const legacyKey = state.byokProvider === key ? (state.byokKey || "") : "";
+        const legacyUrl = state.byokProvider === key && key === "custom" ? (state.byokUrl || "") : "";
+        cfgs[key] = { model: bp.defaultModel, key: legacyKey, url: legacyUrl };
+      }
+    }
+    return cfgs[key];
+  }
+
+  function getActiveConfigKey() {
+    if (state.chatProvider === "byok") return state.byokProvider || "gemini";
+    return state.chatProvider || "puter";
+  }
+
+  function setFieldState(fieldId, inputId, disabled, hintId, hintText) {
+    const f = $(fieldId);
+    const inp = $(inputId);
+    const h = hintId ? $(hintId) : null;
+    if (f) f.classList.toggle("is-disabled", disabled);
+    if (inp) inp.disabled = disabled;
+    if (h) h.textContent = hintText || "";
+  }
+
   // AI Chat
   function syncChatModelOptions() {
     const prov = $("chatProviderSelect").value;
     const ms = $("chatModelSelect");
     const refreshBtn = $("chatRefreshModelsBtn");
     if (prov === "puter") {
+      const pc = getProviderCfg("puter");
       ms.style.display = "";
       refreshBtn.style.display = "";
       ms.innerHTML = PUTER_MODELS.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
-      ms.value = PUTER_MODELS.some(([v]) => v === state.chatModel) ? state.chatModel : PUTER_MODELS[0][0];
+      ms.value = PUTER_MODELS.some(([v]) => v === pc.model) ? pc.model : PUTER_MODELS[0][0];
       $("chatHint").textContent = puterLiveLoaded
-        ? `🆓 Puter.js: загружено ${PUTER_MODELS.length} живых моделей (включая GPT, Claude, Gemini, DeepSeek). Вход в аккаунт Puter нужен только при отправке.`
+        ? `🆓 Puter.js: загружено ${PUTER_MODELS.length} живых моделей (GPT, Claude, Gemini, DeepSeek). Вход в Puter только при отправке.`
         : "🆓 Puter.js (без API-ключа на сайте). Нажми 🔄, чтобы подгрузить полный живой список из 500+ моделей!";
     } else if (prov === "local_smart") {
       ms.style.display = "none";
       refreshBtn.style.display = "none";
       $("chatHint").textContent = "⚡ Мгновенный разбор прямо в браузере по базе 1 969 правил (без интернета, без входа и без лимитов).";
     } else if (prov === "byok") {
+      const pid = state.byokProvider || "gemini";
+      const bp = BYOK_ENDPOINTS[pid] || BYOK_ENDPOINTS.gemini;
+      const pc = getProviderCfg(pid);
       ms.style.display = "";
       refreshBtn.style.display = "none";
-      const bp = BYOK_ENDPOINTS[state.byokProvider] || BYOK_ENDPOINTS.gemini;
-      const list = bp.models || [];
-      const cur = state.byokModel || bp.defaultModel;
-      const opts = list.includes(cur) ? list : [cur, ...list];
+      const cur = pc.model || bp.defaultModel;
+      const opts = bp.models.includes(cur) ? bp.models : [cur, ...bp.models];
       ms.innerHTML = opts.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
       ms.value = cur;
-      $("chatHint").textContent = `🔑 Используется твой ключ из Настроек (${bp.label || state.byokProvider} / ${cur}). Хранится только в браузере.`;
+      $("chatHint").textContent = `🔑 ${bp.label || pid} / ${cur} (ключ хранится только в твоём браузере).`;
     } else {
+      const pc = getProviderCfg("ollama");
       ms.style.display = "";
       refreshBtn.style.display = "none";
-      const cur = state.byokModel && OLLAMA_MODELS.includes(state.byokModel) ? state.byokModel : OLLAMA_MODELS[0];
-      ms.innerHTML = OLLAMA_MODELS.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+      const cur = pc.model || OLLAMA_MODELS[0];
+      const opts = OLLAMA_MODELS.includes(cur) ? OLLAMA_MODELS : [cur, ...OLLAMA_MODELS];
+      ms.innerHTML = opts.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
       ms.value = cur;
-      $("chatHint").textContent = `🖥 Локальная Ollama: ${state.byokUrl || "http://127.0.0.1:11435"}. Убедись, что включён OLLAMA_ORIGINS=*.`;
+      $("chatHint").textContent = `🖥 Локальная Ollama: ${pc.url || "http://127.0.0.1:11435"} (нужен OLLAMA_ORIGINS=*).`;
     }
   }
 
@@ -1420,6 +1467,7 @@
       state.chatProvider = "puter";
       $("chatProviderSelect").value = "puter";
       syncChatModelOptions();
+      syncAiSettingsForm();
       renderAiCatalog();
       toast(`Загружено моделей Puter: ${next.length} ✓`);
     } catch (err) {
@@ -1427,16 +1475,88 @@
     }
   }
 
-  function syncByokModelDropdown(providerId, wantedModel) {
-    const bp = BYOK_ENDPOINTS[providerId] || BYOK_ENDPOINTS.gemini;
+  function syncAiSettingsForm() {
+    const mode = state.chatProvider || "puter";
+    const provSel = $("setByokProvider");
     const ms = $("setByokModelSelect");
-    const inp = $("setByokModel");
-    if (!ms || !inp) return;
-    const target = wantedModel || bp.defaultModel || "";
+    const mInp = $("setByokModel");
+    const keyInp = $("setByokKey");
+    const urlInp = $("setByokUrl");
+    if (!provSel || !ms || !mInp || !keyInp || !urlInp) return;
+
+    if (mode === "local_smart") {
+      provSel.value = "gemini";
+      ms.innerHTML = `<option value="">Модель не требуется</option>`;
+      mInp.value = "";
+      keyInp.value = "";
+      urlInp.value = "";
+      setFieldState("fieldAiProvider", "setByokProvider", true, "hintAiProvider", "Недоступно: встроенный разбор без провайдера");
+      setFieldState("fieldAiModelSelect", "setByokModelSelect", true, "hintAiModel", "Работает локально по базе 1 969 правил");
+      setFieldState("fieldAiModel", "setByokModel", true);
+      setFieldState("fieldAiKey", "setByokKey", true, "hintAiKey", "Не требуется");
+      setFieldState("fieldAiUrl", "setByokUrl", true, "hintAiUrl", "Не требуется");
+      return;
+    }
+
+    if (mode === "puter") {
+      const pc = getProviderCfg("puter");
+      const target = pc.model || PUTER_MODELS[0][0];
+      provSel.value = "openai";
+      ms.innerHTML = PUTER_MODELS.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
+      ms.value = PUTER_MODELS.some(([v]) => v === target) ? target : PUTER_MODELS[0][0];
+      mInp.value = ms.value;
+      keyInp.value = "";
+      urlInp.value = "";
+      setFieldState("fieldAiProvider", "setByokProvider", true, "hintAiProvider", "Недоступно: провайдер Puter.js фиксирован");
+      setFieldState("fieldAiModelSelect", "setByokModelSelect", false, "hintAiModel", puterLiveLoaded ? `Список Puter: ${PUTER_MODELS.length} моделей` : "Нажми «Загрузить модели Puter» для всех 500+");
+      setFieldState("fieldAiModel", "setByokModel", false);
+      setFieldState("fieldAiKey", "setByokKey", true, "hintAiKey", "Не требуется (бесплатный вход Puter)");
+      setFieldState("fieldAiUrl", "setByokUrl", true, "hintAiUrl", "Не требуется");
+      return;
+    }
+
+    if (mode === "ollama") {
+      const pc = getProviderCfg("ollama");
+      const target = pc.model || OLLAMA_MODELS[0];
+      const opts = OLLAMA_MODELS.includes(target) ? OLLAMA_MODELS : [target, ...OLLAMA_MODELS];
+      provSel.value = "custom";
+      ms.innerHTML = opts.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+      ms.value = target;
+      mInp.value = target;
+      keyInp.value = "";
+      urlInp.value = pc.url || "http://127.0.0.1:11435";
+      setFieldState("fieldAiProvider", "setByokProvider", true, "hintAiProvider", "Недоступно: выбрана локальная Ollama");
+      setFieldState("fieldAiModelSelect", "setByokModelSelect", false, "hintAiModel", "Только локальные модели Ollama (не смешиваются с облаком)");
+      setFieldState("fieldAiModel", "setByokModel", false);
+      setFieldState("fieldAiKey", "setByokKey", true, "hintAiKey", "Не требуется для локальной модели");
+      setFieldState("fieldAiUrl", "setByokUrl", false, "hintAiUrl", "Адрес Ollama (нужен OLLAMA_ORIGINS=*)");
+      return;
+    }
+
+    // BYOK API mode: each provider has its own isolated model list & saved key
+    const pid = state.byokProvider || "gemini";
+    const bp = BYOK_ENDPOINTS[pid] || BYOK_ENDPOINTS.gemini;
+    const pc = getProviderCfg(pid);
+    const target = pc.model || bp.defaultModel;
     const opts = bp.models.includes(target) ? bp.models : [target, ...bp.models];
+    provSel.value = pid;
     ms.innerHTML = opts.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
     ms.value = target;
-    inp.value = target;
+    mInp.value = target;
+    keyInp.value = pc.key || "";
+    urlInp.value = pid === "custom" ? (pc.url || "") : (bp.url || "Встроенный endpoint");
+    setFieldState("fieldAiProvider", "setByokProvider", false, "hintAiProvider", `Выбран API: ${bp.label}`);
+    setFieldState("fieldAiModelSelect", "setByokModelSelect", false, "hintAiModel", `Только модели ${bp.label} (${bp.models.length} шт.)`);
+    setFieldState("fieldAiModel", "setByokModel", false);
+    setFieldState("fieldAiKey", "setByokKey", false, "hintAiKey", `Сохраняется отдельно для ${bp.label}`);
+    setFieldState("fieldAiUrl", "setByokUrl", pid !== "custom", "hintAiUrl", pid === "custom" ? "Укажи свой OpenAI-совместимый URL" : "Задаётся автоматически провайдером");
+  }
+
+  function syncByokModelDropdown(providerId, wantedModel) {
+    state.byokProvider = providerId;
+    const pc = getProviderCfg(providerId);
+    if (wantedModel) pc.model = wantedModel;
+    syncAiSettingsForm();
   }
 
   function renderAiCatalog() {
@@ -1468,12 +1588,10 @@
         $("chatProviderSelect").value = item.mode;
         if (item.mode === "byok" && item.prov) {
           state.byokProvider = item.prov;
-          $("setByokProvider").value = item.prov;
-          syncByokModelDropdown(item.prov, BYOK_ENDPOINTS[item.prov].defaultModel);
-          state.byokModel = $("setByokModel").value;
         }
         saveState();
         syncChatModelOptions();
+        syncAiSettingsForm();
         renderAiCatalog();
         toast(`Выбран ИИ: ${item.name}`);
       });
@@ -1561,11 +1679,12 @@
 
   async function callByokAI(messages) {
     const prov = state.byokProvider;
-    const key = state.byokKey.trim();
+    const pc = getProviderCfg(prov);
+    const key = (pc.key || "").trim();
     if (!key && prov !== "custom") {
       throw new Error("Не указан API-ключ в разделе «Настройки».");
     }
-    const model = state.byokModel.trim() || BYOK_ENDPOINTS[prov]?.defaultModel || "gemini-2.5-flash-lite";
+    const model = (pc.model || "").trim() || BYOK_ENDPOINTS[prov]?.defaultModel || "gemini-3.5-flash-lite";
     if (prov === "gemini") {
       const sysMsg = messages.find((m) => m.role === "system")?.content || "";
       const contents = messages
@@ -1610,7 +1729,7 @@
 
     const url =
       prov === "custom"
-        ? `${state.byokUrl.replace(/\/+$/, "")}/v1/chat/completions`
+        ? `${(pc.url || "").replace(/\/+$/, "")}/v1/chat/completions`
         : BYOK_ENDPOINTS[prov].url;
     const headers = { "Content-Type": "application/json" };
     if (key) headers.Authorization = `Bearer ${key}`;
@@ -1625,8 +1744,9 @@
   }
 
   async function callOllamaAI(messages) {
-    const base = (state.byokUrl || "http://127.0.0.1:11435").replace(/\/+$/, "");
-    const model = state.byokModel.trim() || "qwen2.5:1.5b";
+    const pc = getProviderCfg("ollama");
+    const base = (pc.url || "http://127.0.0.1:11435").replace(/\/+$/, "");
+    const model = (pc.model || "").trim() || "qwen2.5:1.5b";
     const resp = await fetch(`${base}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -2052,13 +2172,10 @@
     $("setUserName").value = state.userName;
     $("setUserFaction").value = facId;
     populateRankSelect($("setUserRank"), facId, state.rank || "");
-    $("setByokProvider").value = state.byokProvider;
-    syncByokModelDropdown(state.byokProvider, state.byokModel);
-    $("setByokKey").value = state.byokKey;
-    $("setByokUrl").value = state.byokUrl;
     $("chatProviderSelect").value = state.chatProvider;
     applyTheme(state.theme);
     syncChatModelOptions();
+    syncAiSettingsForm();
     renderAiCatalog();
     renderSettingsAccounts();
   }
@@ -2304,13 +2421,17 @@
       state.chatProvider = e.target.value;
       saveState();
       syncChatModelOptions();
+      syncAiSettingsForm();
+      renderAiCatalog();
     });
     $("chatModelSelect").addEventListener("change", (e) => {
-      const prov = $("chatProviderSelect").value;
-      if (prov === "puter") state.chatModel = e.target.value;
-      else state.byokModel = e.target.value;
+      const key = getActiveConfigKey();
+      const pc = getProviderCfg(key);
+      pc.model = e.target.value;
+      if (key === "puter") state.chatModel = e.target.value;
       saveState();
       syncChatModelOptions();
+      syncAiSettingsForm();
     });
     $("chatRefreshModelsBtn").addEventListener("click", refreshPuterModelsLive);
     $("settingsRefreshPuterBtn").addEventListener("click", refreshPuterModelsLive);
@@ -2370,21 +2491,35 @@
       b.addEventListener("click", () => applyTheme(b.dataset.themePick));
     });
     $("setByokProvider").addEventListener("change", (e) => {
-      const def = BYOK_ENDPOINTS[e.target.value]?.defaultModel || "";
-      syncByokModelDropdown(e.target.value, def);
+      state.chatProvider = "byok";
+      state.byokProvider = e.target.value;
+      $("chatProviderSelect").value = "byok";
+      saveState();
+      syncAiSettingsForm();
+      syncChatModelOptions();
+      renderAiCatalog();
     });
     $("setByokModelSelect").addEventListener("change", (e) => {
       $("setByokModel").value = e.target.value;
     });
     $("saveSettingsBtn").addEventListener("click", () => {
-      state.byokProvider = $("setByokProvider").value;
-      state.byokModel = $("setByokModel").value.trim() || $("setByokModelSelect").value;
-      state.byokKey = $("setByokKey").value.trim();
-      state.byokUrl = $("setByokUrl").value.trim() || "http://127.0.0.1:11435";
+      const key = getActiveConfigKey();
+      const pc = getProviderCfg(key);
+      if (key !== "local_smart") {
+        pc.model = $("setByokModel").value.trim() || $("setByokModelSelect").value;
+        if (key === "puter") state.chatModel = pc.model;
+      }
+      if (state.chatProvider === "byok") {
+        pc.key = $("setByokKey").value.trim();
+        if (key === "custom") pc.url = $("setByokUrl").value.trim();
+      } else if (state.chatProvider === "ollama") {
+        pc.url = $("setByokUrl").value.trim() || "http://127.0.0.1:11435";
+      }
       saveState();
       syncChatModelOptions();
+      syncAiSettingsForm();
       renderAiCatalog();
-      toast("Настройки ИИ сохранены ✓");
+      toast(`Настройки ИИ сохранены (${key}) ✓`);
     });
     $("resetLocalDataBtn").addEventListener("click", () => {
       localStorage.removeItem(STORAGE_KEY);
