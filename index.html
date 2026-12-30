@@ -48,10 +48,11 @@
       <a class="btn btn-sm btn-accent" href="https://github.com/Yuhimuro/gsrp-rules-finder-updates/releases/latest" target="_blank" rel="noopener">
         ⬇ <span class="dl-text">Скачать .exe v1.0.0</span>
       </a>
-      <div class="user-pill" id="userProfileBtn" title="Изменить имя и роль">
-        <span class="user-name" id="headerUserName">Игрок GSRP</span>
+      <div class="user-pill" id="userProfileBtn" title="Профиль и смена фракции">
+        <span class="user-name" id="headerUserName">Гость</span>
         <span class="user-role" id="headerUserRole">Гражданский</span>
       </div>
+      <button class="btn btn-sm btn-ghost" id="headerAuthBtn">Войти</button>
     </div>
   </header>
 
@@ -65,8 +66,8 @@
     <main class="main">
       <!-- Главная -->
       <section class="view active" id="view-home">
-        <h1 class="page-hero-title" id="homeGreeting">Добро пожаловать, Игрок GSRP</h1>
-        <p class="page-sub">Твоя роль: <strong id="homeRole">Гражданский</strong> • Единый справочник правил, законов, тестов и ИИ-помощник</p>
+        <h1 class="page-hero-title" id="homeGreeting">Добро пожаловать, Гость</h1>
+        <p class="page-sub">Твоя роль: <strong id="homeRole">Гражданский</strong> <span id="homeAuthHint"></span> • Единый справочник правил, законов, тестов и ИИ-помощник</p>
 
         <div class="cards-grid" id="homeQuickCards"></div>
 
@@ -261,26 +262,32 @@
         <h1 class="page-hero-title" style="margin-bottom:18px;">⚙ Настройки портала</h1>
 
         <div class="panel">
-          <div class="panel-title"><span>👤 Профиль игрока</span></div>
+          <div class="panel-title">
+            <span>👤 Аккаунт и привязка к фракции</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-sm btn-accent" id="settingsLoginBtn">Войти / Регистрация</button>
+              <button class="btn btn-sm btn-ghost" id="settingsLogoutBtn" style="display:none;">Выйти</button>
+            </div>
+          </div>
+          <div id="settingsAccountSummary" style="margin-bottom:14px;"></div>
           <div class="form-grid">
             <div class="field">
-              <label for="setUserName">Отображаемое имя</label>
+              <label for="setUserName">Отображаемый ник</label>
               <input class="text-ctrl" id="setUserName" placeholder="Например: Arnie Fletcher" />
             </div>
             <div class="field">
-              <label for="setUserRole">Твоя роль / фракция</label>
-              <select class="select-ctrl" id="setUserRole">
-                <option value="Гражданский">Гражданский</option>
-                <option value="Сотрудник PPD">Сотрудник PPD</option>
-                <option value="Оперативник SWAT">Оперативник SWAT</option>
-                <option value="Боец Гвардии">Боец Гвардии</option>
-                <option value="Медик EMS">Медик EMS</option>
-                <option value="Правительство / Суд">Правительство / Суд</option>
-                <option value="Мафия / Крайм">Мафия / Крайм</option>
-                <option value="Администрация">Администрация</option>
-              </select>
+              <label for="setUserFaction">Фракция / статус</label>
+              <select class="select-ctrl" id="setUserFaction"></select>
+            </div>
+            <div class="field" id="setRankField">
+              <label for="setUserRank">Звание / должность (необязательно)</label>
+              <input class="text-ctrl" id="setUserRank" placeholder="Например: Офицер, Капитан, Лидер" />
             </div>
           </div>
+          <div style="margin-top:14px;" id="savedAccountsWrap"></div>
+          <small style="display:block; margin-top:10px; color:var(--text-dim);">
+            ℹ️ Сейчас аккаунты хранятся локально в браузере (<code>localStorage</code>, пароль защищён salted SHA-256). У каждого аккаунта своё избранное, рекорды тестов, тема и меню фракции.
+          </small>
         </div>
 
         <div class="panel">
@@ -346,6 +353,61 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- Модальное окно входа / регистрации -->
+  <div class="modal-overlay" id="authModal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">Аккаунт GSRP</h2>
+        <button class="icon-btn" id="authCloseBtn" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-auth-tab="login" type="button">Вход</button>
+        <button class="auth-tab" data-auth-tab="register" type="button">Регистрация</button>
+      </div>
+
+      <!-- Вход -->
+      <form id="authLoginForm">
+        <div class="field" style="margin-bottom:12px;">
+          <label for="loginNick">Игровой ник</label>
+          <input class="text-ctrl" id="loginNick" placeholder="Например: Arnie Fletcher" autocomplete="username" required />
+        </div>
+        <div class="field" style="margin-bottom:14px;">
+          <label for="loginPass">Пароль</label>
+          <input class="text-ctrl" id="loginPass" type="password" placeholder="Твой пароль" autocomplete="current-password" required />
+        </div>
+        <button class="btn btn-accent" type="submit" style="width:100%;">Войти в портал</button>
+      </form>
+
+      <!-- Регистрация -->
+      <form id="authRegForm" style="display:none;">
+        <div class="field" style="margin-bottom:10px;">
+          <label for="regNick">Игровой ник</label>
+          <input class="text-ctrl" id="regNick" placeholder="Например: Arnie Fletcher" autocomplete="username" required />
+        </div>
+        <div class="field" style="margin-bottom:12px;">
+          <label for="regPass">Пароль (от 4 символов)</label>
+          <input class="text-ctrl" id="regPass" type="password" placeholder="Придумай пароль" autocomplete="new-password" required minlength="4" />
+        </div>
+        <div class="field" style="margin-bottom:12px;">
+          <label>Выбери статус / фракцию</label>
+          <div class="faction-grid" id="regFactionGrid"></div>
+        </div>
+        <div class="field" id="regRankWrap" style="margin-bottom:14px; display:none;">
+          <label for="regRank">Звание / должность (необязательно)</label>
+          <input class="text-ctrl" id="regRank" placeholder="Например: Кадет, Офицер, Сержант" />
+        </div>
+        <button class="btn btn-accent" type="submit" style="width:100%;">Создать аккаунт и войти</button>
+      </form>
+
+      <div class="auth-error" id="authError"></div>
+
+      <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <small style="color:var(--text-dim);">Сохраняется локально в браузере</small>
+        <button class="btn btn-sm btn-ghost" id="authGuestBtn" type="button">Продолжить как Гражданский</button>
+      </div>
+    </div>
   </div>
 
   <div class="toast" id="toast"></div>
