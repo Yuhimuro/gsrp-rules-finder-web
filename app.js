@@ -305,6 +305,9 @@
   let state = loadState();
   let regSelectedFaction = "civilian";
   let DATA = { pages: [], rules: [], exported_at: "", app_version: "1.0.0" };
+  let IMAGES = { logo: "", pages: {} };
+  let lbItems = [];
+  let lbIndex = 0;
   let CFG = null;
   let PAGES_BY_TITLE = new Map();
   let RULES_BY_UID = new Map();
@@ -993,9 +996,11 @@
         <div class="nav-items">`;
       for (const title of fac.docs) {
         if (!PAGES_BY_TITLE.has(title)) continue;
+        const imgCnt = (IMAGES.pages[title] || []).length;
         html += `<button class="nav-item" data-doc="${esc(title)}" title="${esc(title)}">
           <span class="nav-ic">📌</span>
           <span class="nav-lbl">${esc(title)}</span>
+          ${imgCnt ? `<span class="nav-badge" title="Картинки/карты">🖼 ${imgCnt}</span>` : ""}
         </button>`;
       }
       html += `</div></div>`;
@@ -1016,9 +1021,11 @@
         <button class="nav-group-hdr" type="button"><span>${CAT_ICONS[cat] || "📁"} ${esc(cat)}</span><span class="chev">▾</span></button>
         <div class="nav-items">`;
       for (const p of list) {
+        const imgCnt = (IMAGES.pages[p.title] || []).length;
         html += `<button class="nav-item" data-doc="${esc(p.title)}" title="${esc(p.title)}">
           <span class="nav-ic">📄</span>
           <span class="nav-lbl">${esc(p.title)}</span>
+          ${imgCnt ? `<span class="nav-badge" title="Картинки/карты">🖼 ${imgCnt}</span>` : ""}
         </button>`;
       }
       html += `</div></div>`;
@@ -1077,6 +1084,61 @@
     if (name === "chat" && !chatHistory.length) renderChatWelcome();
   }
 
+  function renderDocGallery(pageTitle) {
+    const host = $("docGallery");
+    if (!host) return;
+    const imgs = IMAGES.pages[pageTitle] || [];
+    if (!imgs.length) {
+      host.innerHTML = "";
+      return;
+    }
+    host.innerHTML = `<div class="doc-gallery-wrap">
+      <div class="doc-gallery-hdr">
+        <span>🖼 Карты, схемы и изображения из документа (${imgs.length})</span>
+        <span style="font-size:11.5px; color:var(--text-dim); font-weight:500;">Нажми, чтобы увеличить</span>
+      </div>
+      <div class="doc-gallery">
+        ${imgs
+          .map(
+            (im, idx) => `<button type="button" class="gal-card" data-gal-idx="${idx}">
+              <img class="gal-thumb" src="${esc(im.src)}" alt="${esc(im.caption || im.alt || pageTitle)}" loading="lazy" />
+              <div class="gal-cap">${esc(im.caption || im.alt || `Иллюстрация ${idx + 1}`)}</div>
+            </button>`
+          )
+          .join("")}
+      </div>
+    </div>`;
+    host.querySelectorAll("[data-gal-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => openLightbox(imgs, Number(btn.dataset.galIdx), pageTitle));
+    });
+  }
+
+  function openLightbox(items, idx, fallbackTitle = "") {
+    if (!items || !items.length) return;
+    lbItems = items;
+    lbIndex = idx;
+    updateLightbox(fallbackTitle);
+    $("imgLightbox").classList.add("open");
+    $("imgLightbox").setAttribute("aria-hidden", "false");
+  }
+
+  function updateLightbox(fallbackTitle = "") {
+    const im = lbItems[lbIndex];
+    if (!im) return;
+    $("lbImg").src = im.src;
+    $("lbImg").alt = im.caption || im.alt || fallbackTitle;
+    $("lbCap").textContent = im.caption || im.alt || `${currentDocTitle || fallbackTitle} — изображение ${lbIndex + 1}`;
+    $("lbCounter").textContent = `${lbIndex + 1} / ${lbItems.length}`;
+    $("lbPrevBtn").style.display = lbItems.length > 1 ? "inline-flex" : "none";
+    $("lbNextBtn").style.display = lbItems.length > 1 ? "inline-flex" : "none";
+  }
+
+  function closeLightbox() {
+    $("imgLightbox").classList.remove("open");
+    $("imgLightbox").setAttribute("aria-hidden", "true");
+    $("lbImg").src = "";
+  }
+
   function openDoc(pageTitle, focusUid = null) {
     const page = PAGES_BY_TITLE.get(pageTitle);
     if (!page) {
@@ -1089,6 +1151,7 @@
     $("docSourceLink").href = page.url;
     $("docFilterInput").value = "";
     showView("doc");
+    renderDocGallery(pageTitle);
     renderDocRules(pageTitle, "");
 
     if (focusUid) {
@@ -2209,6 +2272,20 @@
     $("authModal").addEventListener("click", (e) => {
       if (e.target === $("authModal")) closeAuthModal();
     });
+    $("lbCloseBtn").addEventListener("click", closeLightbox);
+    $("lbPrevBtn").addEventListener("click", () => {
+      if (lbItems.length < 2) return;
+      lbIndex = (lbIndex - 1 + lbItems.length) % lbItems.length;
+      updateLightbox();
+    });
+    $("lbNextBtn").addEventListener("click", () => {
+      if (lbItems.length < 2) return;
+      lbIndex = (lbIndex + 1) % lbItems.length;
+      updateLightbox();
+    });
+    $("imgLightbox").addEventListener("click", (e) => {
+      if (e.target === $("imgLightbox")) closeLightbox();
+    });
     document.querySelectorAll("[data-auth-tab]").forEach((b) => {
       b.addEventListener("click", () => switchAuthTab(b.dataset.authTab));
     });
@@ -2337,8 +2414,17 @@
         $("topSearchInput").focus();
         $("topSearchInput").select();
       } else if (e.key === "Escape") {
+        closeLightbox();
         closeAuthModal();
         closeMobileSidebar();
+      } else if ($("imgLightbox").classList.contains("open")) {
+        if (e.key === "ArrowLeft" && lbItems.length > 1) {
+          lbIndex = (lbIndex - 1 + lbItems.length) % lbItems.length;
+          updateLightbox();
+        } else if (e.key === "ArrowRight" && lbItems.length > 1) {
+          lbIndex = (lbIndex + 1) % lbItems.length;
+          updateLightbox();
+        }
       }
     });
 
@@ -2538,12 +2624,20 @@
   // Boot
   async function boot() {
     try {
-      const [rulesResp, cfgResp] = await Promise.all([
+      const [rulesResp, cfgResp, imgResp] = await Promise.all([
         fetch("data/rules.json"),
         fetch("data/search_config.json"),
+        fetch("data/images.json").catch(() => null),
       ]);
       DATA = await rulesResp.json();
       CFG = await cfgResp.json();
+      if (imgResp && imgResp.ok) {
+        IMAGES = await imgResp.json();
+        if (IMAGES.logo) {
+          const badge = document.querySelector(".brand-badge");
+          if (badge) badge.innerHTML = `<img src="${esc(IMAGES.logo)}" alt="GSRP" />`;
+        }
+      }
       buildIndex();
       populateSearchCats();
       populateFactionUI();
