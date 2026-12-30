@@ -951,6 +951,48 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 @media (max-width: 480px) {
   .faction-grid { grid-template-columns: 1fr; }
 }
+
+/* AI Catalog Grid */
+.ai-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.ai-cat-card {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s;
+}
+.ai-cat-card:hover { border-color: var(--accent-line); background: var(--bg-card-hover); }
+.ai-cat-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft); }
+.ai-cat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ai-cat-name { font-size: 13px; font-weight: 700; color: var(--text); }
+.ai-cat-desc { font-size: 11.5px; color: var(--text-muted); line-height: 1.4; }
+.ai-cat-models { font-size: 11px; color: var(--text-dim); font-family: "JetBrains Mono", "Consolas", monospace; }
+.ai-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.ai-badge-free { background: var(--green-soft); color: #86efac; }
+.ai-badge-key { background: var(--blue-soft); color: var(--blue-fg); }
+.ai-badge-local { background: var(--accent-soft); color: var(--accent); }
+body[data-theme="light"] .ai-badge-free { color: #166534; }
 .spinner {
   width: 34px; height: 34px;
   border: 3px solid var(--border-strong);
