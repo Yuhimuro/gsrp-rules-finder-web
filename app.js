@@ -1,0 +1,1676 @@
+/* GSRP Rules Finder — Static Web Portal (GitHub Pages ready) */
+(() => {
+  "use strict";
+
+  const MANIFEST_URL =
+    "https://raw.githubusercontent.com/Yuhimuro/gsrp-rules-finder-updates/main/update_manifest.json";
+  const RELEASE_URL =
+    "https://github.com/Yuhimuro/gsrp-rules-finder-updates/releases/latest";
+
+  const STORAGE_KEY = "gsrp_web_state_v1";
+  const DEFAULT_STATE = {
+    userName: "Игрок GSRP",
+    userRole: "Гражданский",
+    theme: "gold",
+    favorites: [],
+    chatProvider: "puter",
+    chatModel: "gpt-4o-mini",
+    byokProvider: "gemini",
+    byokModel: "gemini-2.5-flash-lite",
+    byokKey: "",
+    byokUrl: "http://127.0.0.1:11435",
+    quizBest: {},
+  };
+
+  const PUTER_MODELS = [
+    ["gpt-4o-mini", "GPT-4o mini (быстрый)"],
+    ["gpt-4o", "GPT-4o"],
+    ["gemini-2.0-flash", "Gemini 2.0 Flash"],
+    ["claude-sonnet-4", "Claude Sonnet 4"],
+    ["deepseek-chat", "DeepSeek Chat"],
+  ];
+
+  const BYOK_ENDPOINTS = {
+    gemini: { defaultModel: "gemini-2.5-flash-lite" },
+    groq: {
+      url: "https://api.groq.com/openai/v1/chat/completions",
+      defaultModel: "llama-3.3-70b-versatile",
+    },
+    openrouter: {
+      url: "https://openrouter.ai/api/v1/chat/completions",
+      defaultModel: "deepseek/deepseek-chat-v3-0324:free",
+    },
+    deepseek: {
+      url: "https://api.deepseek.com/chat/completions",
+      defaultModel: "deepseek-chat",
+    },
+    grok: {
+      url: "https://api.x.ai/v1/chat/completions",
+      defaultModel: "grok-3-mini",
+    },
+    openai: {
+      url: "https://api.openai.com/v1/chat/completions",
+      defaultModel: "gpt-4o-mini",
+    },
+    mistral: {
+      url: "https://api.mistral.ai/v1/chat/completions",
+      defaultModel: "mistral-small-latest",
+    },
+    custom: { url: "", defaultModel: "local-model" },
+  };
+
+  const EN_CHARS = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
+  const RU_CHARS = "йцукенгшщзхъфывапролджэячсмитьбюё";
+  const WORD_CHAR_RE = /[a-zа-яё0-9_]/i;
+
+  const CAT_ORDER = [
+    "Законодательная база",
+    "Правила сервера",
+    "Фракции и уставы",
+    "Дополнительное",
+    "Лор сервера",
+    "RP-отыгровки",
+  ];
+  const CAT_ICONS = {
+    "Законодательная база": "⚖",
+    "Правила сервера": "📜",
+    "Фракции и уставы": "🛡",
+    "Дополнительное": "📌",
+    "Лор сервера": "🌍",
+    "RP-отыгровки": "🎭",
+  };
+
+  // Global app state
+  let state = loadState();
+  let DATA = { pages: [], rules: [], exported_at: "", app_version: "1.0.0" };
+  let CFG = null;
+  let PAGES_BY_TITLE = new Map();
+  let RULES_BY_UID = new Map();
+  let RULES_BY_CODE = new Map();
+  let INDEXED = [];
+  let STOPWORDS = new Set();
+  let CONCEPTS = [];
+  let VOCAB_BY_LEN = new Map();
+  let TOKEN_IDX = new Map();
+  let STEM_IDX = new Map();
+
+  let currentView = "home";
+  let currentDocTitle = "";
+  let searchMode = "context";
+  let lastSearchQuery = "";
+  let chatHistory = [];
+  let chatBusy = false;
+  let latestManifest = null;
+  let activeRecognition = null;
+  let quizState = null;
+
+  // Helpers
+  const $ = (id) => document.getElementById(id);
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return { ...DEFAULT_STATE, ...JSON.parse(raw) };
+    } catch (_) {}
+    return { ...DEFAULT_STATE };
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (_) {}
+  }
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function toast(msg, ms = 2400) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove("show"), ms);
+  }
+
+  function normalizeText(text) {
+    return String(text || "")
+      .replace(/[\u200b\ufeff\xa0\u200c\u200d]/g, " ")
+      .toLowerCase()
+      .replace(/ё/g, "е")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function stemRu(word) {
+    if (!CFG || word.length <= 3 || !/[а-я]/.test(word)) return word;
+    for (const suf of CFG.ru_suffixes) {
+      if (word.endsWith(suf) && word.length - suf.length >= 3) {
+        return word.slice(0, -suf.length);
+      }
+    }
+    return word;
+  }
+
+  function tokenize(text) {
+    const norm = normalizeText(text);
+    return norm.match(/[a-zа-я0-9]+(?:[._/-][a-zа-я0-9]+)*/g) || [];
+  }
+
+  function swapLayout(text) {
+    let lat = 0, cyr = 0;
+    for (const ch of text.toLowerCase()) {
+      if (ch >= "a" && ch <= "z") lat++;
+      else if (ch >= "а" && ch <= "я" || ch === "ё") cyr++;
+    }
+    const from = lat >= cyr ? EN_CHARS : RU_CHARS;
+    const to = lat >= cyr ? RU_CHARS : EN_CHARS;
+    let out = "";
+    for (const ch of text) {
+      const idx = from.indexOf(ch.toLowerCase());
+      out += idx >= 0 ? to[idx] : ch;
+    }
+    return out;
+  }
+
+  function containsWholePhrase(text, phrase) {
+    if (!text || !phrase) return false;
+    let from = 0;
+    while (true) {
+      const idx = text.indexOf(phrase, from);
+      if (idx === -1) return false;
+      const beforeOk = idx === 0 || !WORD_CHAR_RE.test(text[idx - 1]);
+      const end = idx + phrase.length;
+      const afterOk = end >= text.length || !WORD_CHAR_RE.test(text[end]);
+      if (beforeOk && afterOk) return true;
+      from = idx + 1;
+    }
+  }
+
+  function pyRegexToJs(pat) {
+    // Convert Python word boundaries / \w so Cyrillic words match accurately in JS
+    let p = pat.replace(/\\w/g, "[a-zа-яё0-9_]");
+    p = p.replace(/\\b/g, "(?:^|[^a-zа-яё0-9_]|$)");
+    try {
+      return new RegExp(p, "i");
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function editDistanceLe(a, b, maxDist = 2) {
+    if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
+    const m = a.length, n = b.length;
+    const prev = Array.from({ length: n + 1 }, (_, i) => i);
+    const curr = new Array(n + 1);
+    for (let i = 1; i <= m; i++) {
+      curr[0] = i;
+      let rowMin = curr[0];
+      for (let j = 1; j <= n; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+        if (curr[j] < rowMin) rowMin = curr[j];
+      }
+      if (rowMin > maxDist) return maxDist + 1;
+      for (let j = 0; j <= n; j++) prev[j] = curr[j];
+    }
+    return prev[n];
+  }
+
+  function fuzzyLookup(tok) {
+    if (tok.length < 4 || /^\d+$/.test(tok) || tok.includes(".")) return [];
+    const out = [];
+    const maxD = tok.length >= 7 ? 2 : 1;
+    for (let l = Math.max(3, tok.length - maxD); l <= tok.length + maxD; l++) {
+      const bucket = VOCAB_BY_LEN.get(l);
+      if (!bucket) continue;
+      for (const w of bucket) {
+        if (w === tok) continue;
+        const d = editDistanceLe(tok, w, maxD);
+        if (d <= maxD) out.push([w, 1 - d / Math.max(tok.length, w.length)]);
+      }
+    }
+    out.sort((a, b) => b[1] - a[1]);
+    return out.slice(0, 4);
+  }
+
+  function buildIndex() {
+    PAGES_BY_TITLE.clear();
+    RULES_BY_UID.clear();
+    RULES_BY_CODE.clear();
+    TOKEN_IDX.clear();
+    STEM_IDX.clear();
+    VOCAB_BY_LEN.clear();
+
+    for (const p of DATA.pages) PAGES_BY_TITLE.set(p.title, p);
+
+    STOPWORDS = new Set(CFG.stopwords || []);
+    CONCEPTS = (CFG.concepts || []).map((c) => {
+      // Safe Cyrillic-aware matcher
+      const safePat = c.pattern
+        .replace(/\\w/g, "[a-zа-яё0-9_]")
+        .replace(/\\b/g, "(?:^|$|[^a-zа-яё0-9_])");
+      let re = null;
+      try { re = new RegExp(safePat, "i"); } catch (_) {}
+      return { ...c, re };
+    });
+
+    const vocabSet = new Set();
+    INDEXED = DATA.rules.map((r, idx) => {
+      RULES_BY_UID.set(r.u, r);
+      const codeNorm = normalizeText(r.k);
+      if (codeNorm && !RULES_BY_CODE.has(codeNorm)) RULES_BY_CODE.set(codeNorm, r);
+      const bareNums = codeNorm.match(/\d+(?:\.\d+)*/g) || [];
+      const codeVariants = [...bareNums];
+      if (bareNums.length >= 2) {
+        codeVariants.push(`${bareNums[0]} ч.${bareNums[1]}`);
+        codeVariants.push(`${bareNums[0]} ч. ${bareNums[1]}`);
+      }
+      if (codeNorm) codeVariants.push(codeNorm);
+
+      const titleNorm = normalizeText(r.t);
+      const sectionNorm = normalizeText(r.s);
+      const pageNorm = normalizeText(r.p);
+      const bodyNorm = normalizeText(r.b);
+      const punNorm = normalizeText(r.n);
+
+      const hToks = new Set(tokenize(`${codeNorm} ${titleNorm} ${sectionNorm} ${pageNorm}`));
+      const bToks = new Set(tokenize(`${bodyNorm} ${punNorm}`));
+      const allToks = new Set([...hToks, ...bToks]);
+      const hStems = new Set([...hToks].map(stemRu));
+      const bStems = new Set([...bToks].map(stemRu));
+      const allStems = new Set([...hStems, ...bStems]);
+
+      for (const t of allToks) {
+        if (!TOKEN_IDX.has(t)) TOKEN_IDX.set(t, []);
+        TOKEN_IDX.get(t).push(idx);
+        if (t.length >= 3) vocabSet.add(t);
+      }
+      for (const s of allStems) {
+        if (!STEM_IDX.has(s)) STEM_IDX.set(s, []);
+        STEM_IDX.get(s).push(idx);
+      }
+
+      return {
+        r, idx, codeNorm, codeCompact: codeNorm.replace(/\s+/g, ""),
+        codeVariants, titleNorm, sectionNorm, pageNorm, bodyNorm, punNorm,
+        hToks, hStems, bToks, bStems, allToks, allStems,
+      };
+    });
+
+    for (const w of vocabSet) {
+      if (!VOCAB_BY_LEN.has(w.length)) VOCAB_BY_LEN.set(w.length, []);
+      VOCAB_BY_LEN.get(w.length).push(w);
+    }
+  }
+
+  function analyzeContext(query) {
+    const qNorm = normalizeText(query);
+    const rawToks = tokenize(qNorm);
+    const contentTokens = rawToks.filter((t) => !STOPWORDS.has(t) && t.length >= 2);
+    const activated = [];
+    const activatedKeys = new Set();
+    const extraTerms = new Set();
+    const boostCodes = new Set();
+    const boostPhrases = new Set();
+    const summaries = [];
+
+    for (const c of CONCEPTS) {
+      if (c.re && c.re.test(` ${qNorm} `)) {
+        activated.push(c.label);
+        activatedKeys.add(c.key);
+        for (const term of c.assoc_terms) extraTerms.add(term);
+      }
+    }
+
+    for (const pa of CFG.pair_associations || []) {
+      if (pa.concepts.every((k) => activatedKeys.has(k))) {
+        summaries.push(pa.summary);
+        for (const t of pa.boost_terms) extraTerms.add(t);
+        for (const bc of pa.boost_codes) boostCodes.add(bc.toLowerCase());
+        for (const bp of pa.boost_phrases) boostPhrases.add(bp.toLowerCase());
+      }
+    }
+
+    for (const tok of contentTokens) {
+      const syn = CFG.context_synonyms[tok];
+      if (syn) syn.forEach((s) => extraTerms.add(s));
+    }
+
+    return {
+      contentTokens,
+      activatedConcepts: activated,
+      extraTerms: [...extraTerms],
+      boostCodes: [...boostCodes],
+      boostPhrases: [...boostPhrases],
+      summaryLabels: summaries,
+    };
+  }
+
+  function searchRules(query, { category = "Все", mode = "context", limit = 60 } = {}) {
+    const qRaw = String(query || "").trim();
+    if (!qRaw) {
+      return { hits: [], matchedSlang: [], contextLabels: [], activatedConcepts: [], mode };
+    }
+
+    const qNorm = normalizeText(qRaw);
+    const isStrict = mode === "strict";
+    let tokens = tokenize(qNorm);
+    if (!tokens.length) {
+      return { hits: [], matchedSlang: [], contextLabels: [], activatedConcepts: [], mode };
+    }
+
+    // Check layout swap if query produces weak Latin/Cyrillic mismatch
+    const swappedNorm = normalizeText(swapLayout(qRaw));
+    const swappedToks = tokenize(swappedNorm);
+    const hasDirectHit = tokens.some(
+      (t) =>
+        TOKEN_IDX.has(t) ||
+        STEM_IDX.has(stemRu(t)) ||
+        CFG.slang_map[t] ||
+        CFG.doc_abbrev_map[t] ||
+        CFG.direct_rp_translit[t]
+    );
+    let usedLayoutSwap = false;
+    if (!hasDirectHit && swappedToks.length) {
+      const hasSwapHit = swappedToks.some(
+        (t) =>
+          TOKEN_IDX.has(t) ||
+          STEM_IDX.has(stemRu(t)) ||
+          CFG.slang_map[t] ||
+          CFG.doc_abbrev_map[t] ||
+          CFG.direct_rp_translit[t]
+      );
+      if (hasSwapHit) {
+        tokens = swappedToks;
+        usedLayoutSwap = true;
+      }
+    }
+
+    const ctx = isStrict
+      ? { contentTokens: tokens, activatedConcepts: [], extraTerms: [], boostCodes: [], boostPhrases: [], summaryLabels: [] }
+      : analyzeContext(usedLayoutSwap ? swappedNorm : qNorm);
+
+    const activeToks = isStrict ? tokens : (ctx.contentTokens.length ? ctx.contentTokens : tokens);
+
+    // Detect law/doc abbreviations (works in BOTH strict & context!)
+    const docHints = [];
+    for (const t of tokens) {
+      const mapped = CFG.doc_abbrev_map[t];
+      if (mapped) docHints.push(...mapped);
+    }
+
+    // Detect direct code tokens (e.g. 1.05, 6.2, t1, m2.01, /cmd)
+    const codeQueries = [];
+    const codeMatches = qNorm.match(/(?:(?:ст(?:атья)?|п(?:ункт)?|ч(?:асть)?)\.?\s*)?([a-z]{1,4}\d+(?:\.\d+)*|\d+(?:\.\d+)+|\d+\s*ч\.?\s*\d+|\/[a-zа-я0-9_]+)/gi) || [];
+    for (const cm of codeMatches) {
+      const cleaned = cm.replace(/^(?:ст(?:атья)?|п(?:ункт)?|ч(?:асть)?)\.?\s*/i, "").replace(/\s+/g, "").toLowerCase();
+      if (cleaned) codeQueries.push(cleaned);
+    }
+
+    // Slang expansion
+    const matchedSlang = [];
+    const slangTokens = new Set();
+    const slangPhrases = new Set();
+    for (const tok of activeToks) {
+      const tr = CFG.direct_rp_translit[tok];
+      if (tr) {
+        slangTokens.add(tr);
+        if (!matchedSlang.includes(tok)) matchedSlang.push(tok);
+      }
+      if (!isStrict && CFG.slang_map[tok]) {
+        if (!matchedSlang.includes(tok)) matchedSlang.push(tok);
+        for (const phrase of CFG.slang_map[tok]) {
+          slangPhrases.add(normalizeText(phrase));
+          tokenize(phrase).forEach((pt) => slangTokens.add(pt));
+        }
+      }
+    }
+    if (!isStrict) {
+      for (let i = 0; i < tokens.length - 1; i++) {
+        const pair = tokens[i] + tokens[i + 1];
+        if (CFG.slang_map[pair]) {
+          if (!matchedSlang.includes(pair)) matchedSlang.push(pair);
+          CFG.slang_map[pair].forEach((phrase) => {
+            slangPhrases.add(normalizeText(phrase));
+            tokenize(phrase).forEach((pt) => slangTokens.add(pt));
+          });
+        }
+      }
+    }
+
+    const extraTokens = new Set();
+    for (const phrase of ctx.extraTerms) {
+      tokenize(phrase).forEach((t) => extraTokens.add(t));
+    }
+
+    // Fuzzy matches for unknown words (>=4 chars)
+    const fuzzyMap = new Map();
+    if (!isStrict) {
+      for (const tok of activeToks) {
+        if (tok.length >= 4 && !TOKEN_IDX.has(tok) && !STEM_IDX.has(stemRu(tok))) {
+          const fl = fuzzyLookup(tok);
+          if (fl.length) fuzzyMap.set(tok, fl);
+        }
+      }
+    }
+
+    // Collect candidate indices quickly
+    const candSet = new Set();
+    const addByTok = (t) => {
+      const a = TOKEN_IDX.get(t);
+      if (a) for (const i of a) candSet.add(i);
+      const st = stemRu(t);
+      const b = STEM_IDX.get(st);
+      if (b) for (const i of b) candSet.add(i);
+    };
+    activeToks.forEach(addByTok);
+    slangTokens.forEach(addByTok);
+    extraTokens.forEach(addByTok);
+    for (const fl of fuzzyMap.values()) {
+      for (const [fw] of fl) {
+        const a = TOKEN_IDX.get(fw);
+        if (a) for (const i of a) candSet.add(i);
+      }
+    }
+
+    if (codeQueries.length || ctx.boostCodes.length || docHints.length) {
+      for (const item of INDEXED) {
+        if (category !== "Все" && item.r.c !== category) continue;
+        if (docHints.some((dh) => item.pageNorm.includes(dh))) {
+          candSet.add(item.idx);
+          continue;
+        }
+        if (
+          codeQueries.some(
+            (cq) =>
+              cq === item.codeCompact ||
+              item.codeVariants.includes(cq) ||
+              item.codeVariants.some((v) => v.startsWith(cq + ".") || v.startsWith(cq + " ")) ||
+              (cq.length >= 3 && item.codeCompact.includes(cq))
+          )
+        ) {
+          candSet.add(item.idx);
+          continue;
+        }
+        if (ctx.boostCodes.some((bc) => item.codeNorm === bc || item.codeNorm.startsWith(bc + " "))) {
+          candSet.add(item.idx);
+        }
+      }
+    }
+
+    const activeStems = activeToks.map(stemRu);
+    const slangStemArr = [...slangTokens].map(stemRu);
+    const extraStemArr = [...extraTokens].map(stemRu);
+    const hlTerms = [...new Set([...activeToks, ...slangTokens].filter((t) => t.length >= 2))];
+
+    const scored = [];
+    for (const idx of candSet) {
+      const it = INDEXED[idx];
+      if (category !== "Все" && it.r.c !== category) continue;
+
+      let score = 0;
+      const reasons = [];
+
+      // Document abbreviation boost (e.g. "ук", "оп", "пк")
+      const docMatched = docHints.some((dh) => it.pageNorm.includes(dh));
+      if (docMatched) {
+        score += 36;
+        reasons.push("Совпадение по документу");
+      }
+
+      // Direct code boost
+      for (const cq of codeQueries) {
+        if (cq === it.codeCompact || it.codeVariants.includes(cq)) {
+          score += 95;
+          reasons.push(`Точный код ${it.r.k}`);
+        } else if (it.codeVariants.some((v) => v.startsWith(cq + ".") || v.startsWith(cq + " "))) {
+          score += 62;
+        } else if (cq.length >= 3 && it.codeCompact.includes(cq)) {
+          score += 30;
+        }
+      }
+
+      // Strict/exact short-word protection: "дм" matches ONLY whole word/code "дм" or "dm"
+      for (let i = 0; i < activeToks.length; i++) {
+        const tok = activeToks[i];
+        const st = activeStems[i];
+        if (tok.length <= 2) {
+          const inHead = it.hToks.has(tok);
+          const inBody = it.bToks.has(tok);
+          if (inHead) score += 28;
+          else if (inBody) score += 14;
+          continue;
+        }
+        if (it.hToks.has(tok)) score += 24;
+        else if (it.hStems.has(st)) score += 16;
+        else if (it.bToks.has(tok)) score += 13;
+        else if (it.bStems.has(st)) score += 8;
+      }
+
+      // Slang / translit boost
+      for (const tr of slangTokens) {
+        if (it.hToks.has(tr)) score += 22;
+        else if (it.bToks.has(tr)) score += 10;
+      }
+      if (!isStrict) {
+        for (const st of slangStemArr) {
+          if (st.length >= 3) {
+            if (it.hStems.has(st)) score += 9;
+            else if (it.bStems.has(st)) score += 5;
+          }
+        }
+        for (const ph of slangPhrases) {
+          if (containsWholePhrase(it.titleNorm, ph)) score += 24;
+          else if (containsWholePhrase(it.bodyNorm, ph)) score += 14;
+        }
+        for (const st of extraStemArr) {
+          if (it.hStems.has(st)) score += 7;
+          else if (it.bStems.has(st)) score += 3.5;
+        }
+        for (const bc of ctx.boostCodes) {
+          if (it.codeNorm === bc || it.codeNorm.startsWith(bc + " ")) {
+            score += 48;
+            if (!reasons.length) reasons.push("Контекстная связь по ситуации");
+          }
+        }
+        for (const bp of ctx.boostPhrases) {
+          if (containsWholePhrase(it.bodyNorm, bp) || containsWholePhrase(it.titleNorm, bp)) {
+            score += 34;
+          }
+        }
+        for (const [origTok, fl] of fuzzyMap.entries()) {
+          for (const [fw, ratio] of fl) {
+            if (it.allToks.has(fw)) {
+              score += 12 * ratio;
+              reasons.push(`Опечатка: «${origTok}» → «${fw}»`);
+              break;
+            }
+          }
+        }
+        if (ctx.summaryLabels.length && score >= 28 && !reasons.length) {
+          reasons.push(ctx.summaryLabels[0]);
+        }
+      }
+
+      // Exact phrase bonus
+      if (qNorm.length >= 4) {
+        if (containsWholePhrase(it.titleNorm, qNorm)) score += 30;
+        else if (containsWholePhrase(it.bodyNorm, qNorm)) score += 18;
+      }
+
+      // Minimum threshold: prevent irrelevant noise
+      if (score >= (isStrict ? 10 : 8)) {
+        scored.push({
+          rule: it.r,
+          score,
+          hlTerms,
+          reason: reasons[0] || "",
+        });
+      }
+    }
+
+    scored.sort((a, b) => b.score - a.score || (a.rule.o || 0) - (b.rule.o || 0));
+    return {
+      hits: scored.slice(0, limit),
+      matchedSlang,
+      contextLabels: ctx.summaryLabels,
+      activatedConcepts: ctx.activatedConcepts,
+      mode,
+      usedLayoutSwap,
+    };
+  }
+
+  function highlightText(rawText, terms) {
+    let safe = esc(rawText);
+    if (!terms || !terms.length) return safe;
+    const unique = [...new Set(terms.map((t) => t.trim()).filter((t) => t.length >= 2))]
+      .sort((a, b) => b.length - a.length)
+      .slice(0, 12);
+    if (!unique.length) return safe;
+    const pattern = unique.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+    try {
+      const re = new RegExp(`(^|[^a-zа-яё0-9_])(${pattern})(?=$|[^a-zа-яё0-9_])`, "gi");
+      return safe.replace(re, "$1<mark>$2</mark>");
+    } catch (_) {
+      return safe;
+    }
+  }
+
+  // Build Sidebar
+  function buildSidebar() {
+    const sb = $("sidebar");
+    const favCount = state.favorites.length;
+    const mainItems = [
+      { id: "home", ic: "🏠", lbl: "Главная" },
+      { id: "search", ic: "🔍", lbl: "Умный поиск" },
+      { id: "chat", ic: "🤖", lbl: "ИИ-чат", badge: "FREE" },
+      { id: "quiz", ic: "📝", lbl: "Тесты" },
+      { id: "favorites", ic: "⭐", lbl: "Избранное", badge: favCount ? String(favCount) : "" },
+      { id: "changelog", ic: "📢", lbl: "Изменения" },
+      { id: "settings", ic: "⚙", lbl: "Настройки" },
+    ];
+
+    let html = `<div class="nav-group"><div class="nav-group-hdr"><span>Главное</span><span class="chev">▾</span></div><div class="nav-items">`;
+    for (const it of mainItems) {
+      html += `<button class="nav-item" data-view="${it.id}">
+        <span class="nav-ic">${it.ic}</span>
+        <span class="nav-lbl">${esc(it.lbl)}</span>
+        ${it.badge ? `<span class="nav-badge">${esc(it.badge)}</span>` : ""}
+      </button>`;
+    }
+    html += `</div></div>`;
+
+    const grouped = new Map();
+    for (const p of DATA.pages) {
+      if (p.category === "Главная") continue;
+      if (!grouped.has(p.category)) grouped.set(p.category, []);
+      grouped.get(p.category).push(p);
+    }
+
+    for (const cat of CAT_ORDER) {
+      const list = grouped.get(cat);
+      if (!list || !list.length) continue;
+      const collapsed = cat === "Лор сервера" ? "collapsed" : "";
+      html += `<div class="nav-group ${collapsed}">
+        <button class="nav-group-hdr" type="button"><span>${CAT_ICONS[cat] || "📁"} ${esc(cat)}</span><span class="chev">▾</span></button>
+        <div class="nav-items">`;
+      for (const p of list) {
+        html += `<button class="nav-item" data-doc="${esc(p.title)}" title="${esc(p.title)}">
+          <span class="nav-ic">📄</span>
+          <span class="nav-lbl">${esc(p.title)}</span>
+        </button>`;
+      }
+      html += `</div></div>`;
+    }
+
+    sb.innerHTML = html;
+
+    sb.querySelectorAll(".nav-group-hdr").forEach((hdr) => {
+      hdr.addEventListener("click", () => {
+        const grp = hdr.closest(".nav-group");
+        if (grp) grp.classList.toggle("collapsed");
+      });
+    });
+
+    sb.querySelectorAll("[data-view]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        showView(btn.dataset.view);
+        closeMobileSidebar();
+      });
+    });
+
+    sb.querySelectorAll("[data-doc]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        openDoc(btn.dataset.doc);
+        closeMobileSidebar();
+      });
+    });
+
+    syncSidebarActive();
+  }
+
+  function syncSidebarActive() {
+    $("sidebar").querySelectorAll(".nav-item").forEach((el) => {
+      const isActive =
+        (currentView === "doc" && el.dataset.doc === currentDocTitle) ||
+        (currentView !== "doc" && el.dataset.view === currentView);
+      el.classList.toggle("active", isActive);
+    });
+  }
+
+  function closeMobileSidebar() {
+    document.body.classList.remove("sidebar-open");
+  }
+
+  function showView(name) {
+    currentView = name;
+    document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+    const target = $(`view-${name}`);
+    if (target) target.classList.add("active");
+    syncSidebarActive();
+    window.scrollTo({ top: 0, behavior: "instant" });
+
+    if (name === "favorites") renderFavorites();
+    if (name === "changelog") renderChangelog();
+    if (name === "home") renderHome();
+    if (name === "chat" && !chatHistory.length) renderChatWelcome();
+  }
+
+  function openDoc(pageTitle, focusUid = null) {
+    const page = PAGES_BY_TITLE.get(pageTitle);
+    if (!page) {
+      toast("Документ не найден");
+      return;
+    }
+    currentDocTitle = pageTitle;
+    $("docBreadcrumb").textContent = page.category;
+    $("docTitle").textContent = page.title;
+    $("docSourceLink").href = page.url;
+    $("docFilterInput").value = "";
+    showView("doc");
+    renderDocRules(pageTitle, "");
+
+    if (focusUid) {
+      requestAnimationFrame(() => {
+        const el = document.querySelector(`[data-uid="${CSS.escape(focusUid)}"]`);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          el.classList.add("flash");
+          setTimeout(() => el.classList.remove("flash"), 2200);
+        }
+      });
+    }
+  }
+
+  function renderRuleCard(rule, opts = {}) {
+    const isFav = state.favorites.includes(rule.u);
+    const bodyHtml = opts.hlTerms ? highlightText(rule.b, opts.hlTerms) : esc(rule.b);
+    const titleHtml = opts.hlTerms ? highlightText(rule.t || "", opts.hlTerms) : esc(rule.t || "");
+    const showCrumb = opts.showCrumb !== false;
+    return `<article class="rule-card" data-uid="${esc(rule.u)}">
+      <div class="rule-top">
+        <div class="rule-meta">
+          ${rule.k ? `<span class="code-badge" data-jump-doc="${esc(rule.p)}" data-jump-uid="${esc(rule.u)}" title="Открыть в документе">${esc(rule.k)}</span>` : ""}
+          ${rule.t ? `<span class="rule-title">${titleHtml}</span>` : ""}
+        </div>
+        <div class="rule-actions">
+          <button class="icon-btn ${isFav ? "fav-active" : ""}" data-fav="${esc(rule.u)}" title="${isFav ? "Убрать из избранного" : "В избранное"}">${isFav ? "★" : "☆"}</button>
+          <button class="icon-btn" data-copy="${esc(rule.u)}" title="Копировать пункт">📋</button>
+        </div>
+      </div>
+      ${showCrumb ? `<div class="rule-crumb">${esc(rule.c)} • <a href="#" data-jump-doc="${esc(rule.p)}" data-jump-uid="${esc(rule.u)}">${esc(rule.p)}</a>${rule.s ? ` • ${esc(rule.s)}` : ""}</div>` : ""}
+      <div class="rule-body">${bodyHtml}</div>
+      ${rule.n ? `<div class="rule-sanction">⚖ Наказание: ${esc(rule.n)}</div>` : ""}
+      ${opts.reason ? `<div class="rule-reason">💡 ${esc(opts.reason)}</div>` : ""}
+    </article>`;
+  }
+
+  function bindRuleCardActions(container) {
+    container.querySelectorAll("[data-fav]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const uid = btn.dataset.fav;
+        const idx = state.favorites.indexOf(uid);
+        if (idx >= 0) {
+          state.favorites.splice(idx, 1);
+          btn.textContent = "☆";
+          btn.classList.remove("fav-active");
+          toast("Удалено из избранного");
+        } else {
+          state.favorites.push(uid);
+          btn.textContent = "★";
+          btn.classList.add("fav-active");
+          toast("Добавлено в избранное");
+        }
+        saveState();
+        buildSidebar();
+        if (currentView === "favorites") renderFavorites();
+      });
+    });
+
+    container.querySelectorAll("[data-copy]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const r = RULES_BY_UID.get(btn.dataset.copy);
+        if (!r) return;
+        const txt = [
+          r.k ? `[${r.k}] ${r.t || ""}`.trim() : r.t || "",
+          `(${r.p}${r.s ? " / " + r.s : ""})`,
+          r.b,
+          r.n ? `Наказание: ${r.n}` : "",
+        ].filter(Boolean).join("\n");
+        navigator.clipboard?.writeText(txt).then(
+          () => toast("Пункт скопирован"),
+          () => toast("Не удалось скопировать")
+        );
+      });
+    });
+
+    container.querySelectorAll("[data-jump-doc]").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        e.preventDefault();
+        openDoc(el.dataset.jumpDoc, el.dataset.jumpUid || null);
+      });
+    });
+  }
+
+  function renderDocRules(pageTitle, filterText) {
+    const q = normalizeText(filterText);
+    const rules = DATA.rules.filter((r) => {
+      if (r.p !== pageTitle) return false;
+      if (!q) return true;
+      return normalizeText(`${r.k} ${r.t} ${r.s} ${r.b} ${r.n}`).includes(q);
+    });
+    $("docStatsLbl").textContent = `Пунктов: ${rules.length}`;
+    const host = $("docContent");
+    if (!rules.length) {
+      host.innerHTML = `<div class="empty-state">По фильтру ничего не найдено</div>`;
+      return;
+    }
+
+    let html = "";
+    let lastSec = null;
+    for (const r of rules) {
+      if (r.s && r.s !== lastSec) {
+        if (lastSec !== null) html += `</div>`;
+        html += `<div class="doc-section-hdr">${esc(r.s)}</div><div class="rules-list">`;
+        lastSec = r.s;
+      } else if (lastSec === null) {
+        html += `<div class="rules-list">`;
+        lastSec = "";
+      }
+      html += renderRuleCard(r, { showCrumb: false, hlTerms: q ? tokenize(q) : null });
+    }
+    html += `</div>`;
+    host.innerHTML = html;
+    bindRuleCardActions(host);
+  }
+
+  // Home View
+  function renderHome() {
+    $("homeGreeting").textContent = `Добро пожаловать, ${state.userName}`;
+    $("homeRole").textContent = state.userRole;
+    $("headerUserName").textContent = state.userName;
+    $("headerUserRole").textContent = state.userRole;
+
+    const cards = [
+      { ic: "⚖", title: "Уголовный Кодекс", desc: "Статьи, преступления и сроки наказаний.", action: () => openDoc("Уголовный Кодекс") },
+      { ic: "📜", title: "Общие правила", desc: "Базовые правила сервера и наказания.", action: () => openDoc("Общие правила") },
+      { ic: "🤖", title: "ИИ-помощник (Бесплатно)", desc: "Задай ситуацию — ИИ найдёт статьи и даст вердикт.", action: () => showView("chat") },
+      { ic: "📝", title: "Тесты", desc: "Проверь знание уставов, УК и RP-терминов.", action: () => showView("quiz") },
+      { ic: "🔍", title: "Умный поиск", desc: "Аббревиатуры (ук, ак, пк), сленг (дм, рдм) и голос.", action: () => showView("search") },
+      { ic: "🛡", title: "Устав / Полиция", desc: "Правила полиции, процессуальный и дорожный кодексы.", action: () => openDoc("Правила Полиции") },
+    ];
+
+    const grid = $("homeQuickCards");
+    grid.innerHTML = cards
+      .map(
+        (c, i) => `<button class="quick-card" data-qcard="${i}">
+          <div class="quick-card-head"><span>${c.ic}</span><span>${esc(c.title)}</span></div>
+          <div class="quick-card-desc">${esc(c.desc)}</div>
+        </button>`
+      )
+      .join("");
+    grid.querySelectorAll("[data-qcard]").forEach((btn) => {
+      btn.addEventListener("click", () => cards[Number(btn.dataset.qcard)].action());
+    });
+
+    $("homeStats").innerHTML = `
+      <div class="stat-chip"><span class="stat-val">${DATA.pages.length}</span><span class="stat-lbl">документов в базе</span></div>
+      <div class="stat-chip"><span class="stat-val">${DATA.rules.length}</span><span class="stat-lbl">правил и статей</span></div>
+      <div class="stat-chip"><span class="stat-val">${state.favorites.length}</span><span class="stat-lbl">в избранном</span></div>
+      <div class="stat-chip"><span class="stat-val">v${esc(DATA.app_version || "1.0.0")}</span><span class="stat-lbl">актуальный релиз</span></div>
+    `;
+
+    const latest = latestManifest?.posts?.[0];
+    $("homeLatestPost").innerHTML = latest
+      ? `<div style="font-weight:700; color:var(--text); margin-bottom:4px;">${esc(latest.title)} <span style="font-size:12px; color:var(--text-dim);">• ${esc(latest.date || "")}</span></div>
+         <div style="white-space:pre-wrap; font-size:13px;">${esc(latest.text)}</div>`
+      : `База правил обновлена ${esc(DATA.exported_at)}.`;
+  }
+
+  // Search View
+  function runSearchUI(q) {
+    lastSearchQuery = q;
+    const cat = $("searchCatSelect").value;
+    const res = searchRules(q, { category: cat, mode: searchMode, limit: 60 });
+
+    const meta = $("searchMetaChips");
+    const chips = [];
+    if (res.usedLayoutSwap) chips.push(`<span class="chip chip-accent">⌨ Исправлена раскладка</span>`);
+    if (res.matchedSlang.length) chips.push(`<span class="chip chip-blue">💬 Сленг: ${esc(res.matchedSlang.join(", "))}</span>`);
+    if (res.activatedConcepts.length) chips.push(`<span class="chip chip-blue">🧠 Контекст: ${esc(res.activatedConcepts.join(", "))}</span>`);
+    if (res.contextLabels.length) chips.push(`<span class="chip chip-accent">📌 ${esc(res.contextLabels[0])}</span>`);
+    meta.innerHTML = chips.join("");
+
+    const list = $("searchResults");
+    if (!q.trim()) {
+      $("searchCountLbl").textContent = "Введи запрос, код пункта (1.05, ук 6.2, t1) или опиши ситуацию";
+      list.innerHTML = `<div class="empty-state">Начни вводить запрос выше — результаты появятся мгновенно ⚡</div>`;
+      return;
+    }
+
+    $("searchCountLbl").textContent = res.hits.length
+      ? `Найдено: ${res.hits.length} (${searchMode === "context" ? "Контекстный" : "Строгий"} режим)`
+      : "Ничего не найдено — попробуй переформулировать или спросить ИИ";
+
+    if (!res.hits.length) {
+      list.innerHTML = `<div class="empty-state">По запросу <strong>«${esc(q)}»</strong> совпадений нет.<br><br>
+        <button class="btn btn-accent" id="emptyAskAi">🤖 Разобрать через ИИ</button></div>`;
+      $("emptyAskAi")?.addEventListener("click", () => sendQueryToChat(q));
+      return;
+    }
+
+    list.innerHTML = res.hits
+      .map((h) => renderRuleCard(h.rule, { hlTerms: h.hlTerms, reason: h.reason }))
+      .join("");
+    bindRuleCardActions(list);
+  }
+
+  // Favorites View
+  function renderFavorites() {
+    const host = $("favoritesList");
+    const items = state.favorites.map((u) => RULES_BY_UID.get(u)).filter(Boolean);
+    if (!items.length) {
+      host.innerHTML = `<div class="empty-state">В избранном пока пусто. Нажимай ☆ на нужных пунктах, чтобы сохранить их сюда.</div>`;
+      return;
+    }
+    host.innerHTML = items.map((r) => renderRuleCard(r)).join("");
+    bindRuleCardActions(host);
+  }
+
+  // Changelog View
+  async function fetchChangelog() {
+    try {
+      const resp = await fetch(`${MANIFEST_URL}?t=${Date.now()}`, { cache: "no-store" });
+      if (resp.ok) {
+        latestManifest = await resp.json();
+        return;
+      }
+    } catch (_) {}
+    try {
+      const resp = await fetch("data/changelog.json");
+      if (resp.ok) latestManifest = await resp.json();
+    } catch (_) {}
+  }
+
+  function renderChangelog() {
+    const host = $("changelogList");
+    const posts = latestManifest?.posts || [];
+    if (!posts.length) {
+      host.innerHTML = `<div class="panel">Пока нет публикаций.</div>`;
+      return;
+    }
+    host.innerHTML = posts
+      .map(
+        (p) => `<div class="panel">
+          <div class="panel-title">
+            <span>${esc(p.title)}</span>
+            ${p.version ? `<span class="chip chip-accent">v${esc(p.version)}</span>` : ""}
+          </div>
+          <div style="font-size:12px; color:var(--text-dim); margin-bottom:8px;">${esc(p.date || "")}</div>
+          <div style="white-space:pre-wrap; line-height:1.6;">${esc(p.text || "")}</div>
+        </div>`
+      )
+      .join("");
+  }
+
+  // AI Chat
+  function syncChatModelOptions() {
+    const prov = $("chatProviderSelect").value;
+    const ms = $("chatModelSelect");
+    if (prov === "puter") {
+      ms.style.display = "";
+      ms.innerHTML = PUTER_MODELS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+      ms.value = PUTER_MODELS.some(([v]) => v === state.chatModel) ? state.chatModel : PUTER_MODELS[0][0];
+      $("chatHint").textContent = "🆓 Puter.js использует бесплатный вход в аккаунт Puter — твой личный API-ключ не нужен и ничего не раскрывается на GitHub.";
+    } else if (prov === "local_smart") {
+      ms.style.display = "none";
+      $("chatHint").textContent = "⚡ Мгновенный разбор прямо в браузере по базе 1 969 правил (без интернета, без входа и без лимитов).";
+    } else if (prov === "byok") {
+      ms.style.display = "none";
+      $("chatHint").textContent = `🔑 Используется твой ключ из Настроек (${state.byokProvider} / ${state.byokModel}). Хранится только в браузере.`;
+    } else {
+      ms.style.display = "none";
+      $("chatHint").textContent = `🖥 Локальная Ollama: ${state.byokUrl || "http://127.0.0.1:11435"}. Убедись, что включён OLLAMA_ORIGINS=*.`;
+    }
+  }
+
+  function renderChatWelcome() {
+    const box = $("chatMessages");
+    box.innerHTML = `<div class="msg msg-ai">
+      <div class="msg-hdr">🤖 GSRP ИИ-помощник</div>
+Привет! Я подключён ко всей базе правил Genius Sculptor RolePlay (<strong>${DATA.rules.length}</strong> пунктов и статей).
+Опиши любую RP-ситуацию или спроси про статью — я подберу подходящие пункты и объясню наказание.
+
+• <strong>Бесплатный ИИ (Puter.js)</strong> — полноценная нейросеть прямо на сайте, без API-ключей.
+• <strong>Встроенный разбор</strong> — мгновенно и вообще без регистрации.</div>`;
+  }
+
+  function formatAiTextWithCites(text, hits) {
+    let html = esc(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    // Highlight rule codes from matched hits
+    return html;
+  }
+
+  function appendChatMsg(role, text, hits = [], isThinking = false) {
+    const box = $("chatMessages");
+    const div = document.createElement("div");
+    div.className = `msg ${role === "user" ? "msg-user" : "msg-ai"}`;
+    const hdr = role === "user" ? `👤 ${esc(state.userName)}` : `🤖 GSRP ИИ`;
+    let citesHtml = "";
+    if (hits && hits.length) {
+      citesHtml = `<div class="msg-cites">${hits
+        .slice(0, 6)
+        .map(
+          (h) =>
+            `<button class="code-badge" data-jump-doc="${esc(h.rule.p)}" data-jump-uid="${esc(h.rule.u)}" title="${esc(h.rule.p)}">${esc(h.rule.k || h.rule.t || h.rule.p)}</button>`
+        )
+        .join("")}</div>`;
+    }
+    div.innerHTML = `<div class="msg-hdr">${hdr}</div><div>${isThinking ? "⏳ Анализирую базу правил..." : formatAiTextWithCites(text, hits)}</div>${citesHtml}`;
+    box.appendChild(div);
+    div.querySelectorAll("[data-jump-doc]").forEach((el) => {
+      el.addEventListener("click", () => openDoc(el.dataset.jumpDoc, el.dataset.jumpUid));
+    });
+    box.scrollTop = box.scrollHeight;
+    return div;
+  }
+
+  function buildRagContext(hits) {
+    if (!hits.length) return "В базе не найдено точных совпадений.";
+    return hits
+      .slice(0, 7)
+      .map((h, i) => {
+        const r = h.rule;
+        return `${i + 1}) [${r.k || "пункт"}] ${r.t ? r.t + " — " : ""}(${r.p}${r.s ? " / " + r.s : ""})\n${r.b.slice(0, 420)}${r.n ? "\nНаказание: " + r.n : ""}`;
+      })
+      .join("\n\n");
+  }
+
+  function runLocalSmartAnalysis(query, res) {
+    if (!res.hits.length) {
+      return `По запросу «${query}» в базе не нашлось явных нарушений.\n\nПопробуй уточнить детали: кто участвовал (гражданский / коп / мафия), где произошло (город / ЗЗ / база), было ли оружие или причина.`;
+    }
+    const lines = [];
+    if (res.contextLabels.length) {
+      lines.push(`**Распознанная ситуация:** ${res.contextLabels.join(" • ")}`);
+    } else if (res.activatedConcepts.length) {
+      lines.push(`**Определённые темы:** ${res.activatedConcepts.join(", ")}`);
+    }
+    if (res.matchedSlang.length) {
+      lines.push(`**Термины / сленг:** ${res.matchedSlang.join(", ")}`);
+    }
+    lines.push("");
+    lines.push("**Наиболее подходящие пункты и статьи:**");
+    res.hits.slice(0, 5).forEach((h, i) => {
+      const r = h.rule;
+      const snippet = r.b.length > 220 ? r.b.slice(0, 220) + "…" : r.b;
+      lines.push(
+        `${i + 1}. **[${r.k || "п."}]** ${r.p}${r.s ? " — " + r.s : ""}\n   ${snippet}${r.n ? `\n   ⚖ Наказание: ${r.n}` : ""}`
+      );
+    });
+    lines.push("");
+    lines.push("Нажми на синий код пункта ниже, чтобы открыть его полностью в документе.");
+    return lines.join("\n");
+  }
+
+  async function callByokAI(messages) {
+    const prov = state.byokProvider;
+    const key = state.byokKey.trim();
+    if (!key && prov !== "custom") {
+      throw new Error("Не указан API-ключ в разделе «Настройки».");
+    }
+    const model = state.byokModel.trim() || BYOK_ENDPOINTS[prov]?.defaultModel || "gemini-2.5-flash-lite";
+    if (prov === "gemini") {
+      const sysMsg = messages.find((m) => m.role === "system")?.content || "";
+      const contents = messages
+        .filter((m) => m.role !== "system")
+        .map((m) => ({
+          role: m.role === "assistant" ? "model" : "user",
+          parts: [{ text: m.content }],
+        }));
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: sysMsg }] },
+            contents,
+          }),
+        }
+      );
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error?.message || `HTTP ${resp.status}`);
+      return data.candidates?.[0]?.content?.parts?.[0]?.text || "Пустой ответ от Gemini.";
+    }
+
+    const url =
+      prov === "custom"
+        ? `${state.byokUrl.replace(/\/+$/, "")}/v1/chat/completions`
+        : BYOK_ENDPOINTS[prov].url;
+    const headers = { "Content-Type": "application/json" };
+    if (key) headers.Authorization = `Bearer ${key}`;
+    const resp = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ model, messages, temperature: 0.3 }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error?.message || `HTTP ${resp.status}`);
+    return data.choices?.[0]?.message?.content || "Пустой ответ от модели.";
+  }
+
+  async function callOllamaAI(messages) {
+    const base = (state.byokUrl || "http://127.0.0.1:11435").replace(/\/+$/, "");
+    const model = state.byokModel.trim() || "qwen2.5:1.5b";
+    const resp = await fetch(`${base}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, messages, stream: false }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+    return data.message?.content || "Пустой ответ от Ollama.";
+  }
+
+  async function sendChatMessage(rawText) {
+    const text = String(rawText || "").trim();
+    if (!text || chatBusy) return;
+    chatBusy = true;
+    $("chatSendBtn").disabled = true;
+    $("chatInput").value = "";
+
+    const searchRes = searchRules(text, { mode: "context", limit: 7 });
+    appendChatMsg("user", text);
+    const thinking = appendChatMsg("assistant", "", [], true);
+
+    const sysPrompt =
+      "Ты — опытный помощник по правилам и законам RP-сервера Genius Sculptor RolePlay (Unturned). " +
+      "Отвечай кратко, по делу, на русском языке. Всегда ссылайся ТОЛЬКО на реальные пункты и наказания из переданного контекста базы правил. " +
+      "Формат: Суть / Вердикт → Подходящие пункты/статьи → Наказание.";
+    const userRagPrompt =
+      `Вопрос / ситуация игрока:\n${text}\n\n` +
+      `Найденные пункты из базы GSRP:\n${buildRagContext(searchRes.hits)}`;
+
+    const historyMsgs = [
+      { role: "system", content: sysPrompt },
+      ...chatHistory.slice(-6),
+      { role: "user", content: userRagPrompt },
+    ];
+
+    const prov = $("chatProviderSelect").value;
+    let reply = "";
+    try {
+      if (prov === "local_smart") {
+        reply = runLocalSmartAnalysis(text, searchRes);
+      } else if (prov === "puter") {
+        if (!window.puter?.ai?.chat) {
+          throw new Error("Puter.js не загрузился (возможно блокировщик рекламы). Переключи на «Встроенный разбор» или отключи блокировку.");
+        }
+        const model = $("chatModelSelect").value || "gpt-4o-mini";
+        const resp = await window.puter.ai.chat(historyMsgs, { model });
+        reply =
+          typeof resp === "string"
+            ? resp
+            : resp?.message?.content || resp?.text || String(resp);
+      } else if (prov === "byok") {
+        reply = await callByokAI(historyMsgs);
+      } else {
+        reply = await callOllamaAI(historyMsgs);
+      }
+      chatHistory.push({ role: "user", content: text });
+      chatHistory.push({ role: "assistant", content: reply });
+    } catch (err) {
+      const fallback = runLocalSmartAnalysis(text, searchRes);
+      reply = `⚠ Не удалось получить ответ от облачного ИИ: ${err.message || err}\n\n--- Показываю встроенный разбор по базе ---\n\n${fallback}`;
+    } finally {
+      thinking.remove();
+      appendChatMsg("assistant", reply, searchRes.hits);
+      chatBusy = false;
+      $("chatSendBtn").disabled = false;
+    }
+  }
+
+  function sendQueryToChat(q) {
+    showView("chat");
+    sendChatMessage(q);
+  }
+
+  // Voice Input (Web Speech API)
+  function startVoice(onResult, btnEl) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      toast("Голосовой ввод работает в Chrome / Edge / Opera");
+      return;
+    }
+    if (activeRecognition) {
+      try { activeRecognition.stop(); } catch (_) {}
+      activeRecognition = null;
+      document.querySelectorAll(".recording").forEach((el) => el.classList.remove("recording"));
+      return;
+    }
+    const rec = new SR();
+    rec.lang = "ru-RU";
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    activeRecognition = rec;
+    btnEl?.classList.add("recording");
+    toast("🎤 Говори...");
+
+    rec.onresult = (e) => {
+      const transcript = e.results?.[0]?.[0]?.transcript || "";
+      if (transcript) onResult(transcript);
+    };
+    rec.onerror = (e) => toast(`Ошибка микрофона: ${e.error}`);
+    rec.onend = () => {
+      btnEl?.classList.remove("recording");
+      activeRecognition = null;
+    };
+    rec.start();
+  }
+
+  // Quiz Engine
+  function initQuizOptions() {
+    const sel = $("quizCatSelect");
+    const preferred = [
+      "Все",
+      "Общие правила",
+      "Общая терминология",
+      "Уголовный Кодекс",
+      "Административный Кодекс",
+      "Процессуальный Кодекс",
+      "Дорожный Кодекс",
+      "Правила Полиции",
+      "Правила Мафии",
+    ];
+    sel.innerHTML = preferred
+      .filter((p) => p === "Все" || PAGES_BY_TITLE.has(p))
+      .map((p) => `<option value="${esc(p)}">${esc(p)}</option>`)
+      .join("");
+    updateQuizBestLabel();
+  }
+
+  function updateQuizBestLabel() {
+    const cat = $("quizCatSelect").value || "Все";
+    const best = state.quizBest[cat];
+    $("quizBestLbl").textContent = best
+      ? `Лучший результат по теме «${cat}»: ${best}%`
+      : "Эта тема ещё не проходилась";
+  }
+
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function startQuiz() {
+    const cat = $("quizCatSelect").value || "Все";
+    const count = Number($("quizCountSelect").value || 10);
+    const pool = DATA.rules.filter((r) => {
+      if (cat !== "Все" && r.p !== cat) return false;
+      return r.k && r.b && r.b.length >= 25 && r.b.length <= 280;
+    });
+    if (pool.length < 4) {
+      toast("Недостаточно вопросов в этой теме");
+      return;
+    }
+
+    const chosen = shuffle(pool).slice(0, Math.min(count, pool.length));
+    const questions = chosen.map((target) => {
+      const useSanctionQ = target.n && target.n.length >= 5 && Math.random() < 0.35;
+      if (useSanctionQ) {
+        const samePun = new Set([normalizeText(target.n)]);
+        const wrong = shuffle(pool.filter((r) => r.n && !samePun.has(normalizeText(r.n)))).slice(0, 3);
+        if (wrong.length === 3) {
+          const opts = shuffle([
+            { label: target.n, correct: true },
+            ...wrong.map((w) => ({ label: w.n, correct: false })),
+          ]);
+          return {
+            meta: `${target.p} • [${target.k}]`,
+            question: `Какое наказание предусмотрено за: «${target.b.slice(0, 180)}»?`,
+            options: opts,
+            explain: `[${target.k}] (${target.p}) — ${target.n}`,
+            rule: target,
+          };
+        }
+      }
+      const wrong = shuffle(pool.filter((r) => r.u !== target.u && r.k !== target.k)).slice(0, 3);
+      const opts = shuffle([
+        { label: `[${target.k}] ${target.t ? target.t : target.p}`, correct: true },
+        ...wrong.map((w) => ({ label: `[${w.k}] ${w.t ? w.t : w.p}`, correct: false })),
+      ]);
+      return {
+        meta: target.p,
+        question: `Какому пункту / термину соответствует описание:\n«${target.b.slice(0, 220)}»?`,
+        options: opts,
+        explain: `Верный пункт: [${target.k}] (${target.p})${target.n ? ` • Наказание: ${target.n}` : ""}`,
+        rule: target,
+      };
+    });
+
+    quizState = { cat, questions, idx: 0, score: 0, answered: false };
+    $("quizSetupPanel").style.display = "none";
+    $("quizResultPanel").style.display = "none";
+    $("quizRunPanel").style.display = "block";
+    renderQuizQuestion();
+  }
+
+  function renderQuizQuestion() {
+    const q = quizState.questions[quizState.idx];
+    const total = quizState.questions.length;
+    quizState.answered = false;
+    $("quizProgress").style.width = `${(quizState.idx / total) * 100}%`;
+    $("quizStepLbl").textContent = `Вопрос ${quizState.idx + 1} / ${total}`;
+    $("quizScoreLbl").textContent = `Верно: ${quizState.score}`;
+    $("quizQMeta").textContent = q.meta;
+    $("quizQText").textContent = q.question;
+    $("quizExplain").style.display = "none";
+    $("quizNextBtn").style.display = "none";
+
+    const host = $("quizOptions");
+    host.innerHTML = q.options
+      .map((opt, i) => `<button class="quiz-opt" data-opt="${i}">${esc(opt.label)}</button>`)
+      .join("");
+    host.querySelectorAll(".quiz-opt").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (quizState.answered) return;
+        quizState.answered = true;
+        const pick = Number(btn.dataset.opt);
+        const isOk = q.options[pick].correct;
+        if (isOk) quizState.score++;
+        host.querySelectorAll(".quiz-opt").forEach((b, bi) => {
+          b.disabled = true;
+          if (q.options[bi].correct) b.classList.add("correct");
+          else if (bi === pick && !isOk) b.classList.add("wrong");
+        });
+        $("quizScoreLbl").textContent = `Верно: ${quizState.score}`;
+        const exp = $("quizExplain");
+        exp.style.display = "block";
+        exp.innerHTML = `<div class="chip ${isOk ? "chip-accent" : ""}" style="border-radius:8px; padding:8px 12px; display:block;">
+          ${isOk ? "✅ Верно!" : "❌ Неверно."} ${esc(q.explain)}
+        </div>`;
+        $("quizNextBtn").style.display = "inline-flex";
+        $("quizNextBtn").textContent =
+          quizState.idx + 1 < total ? "Далее →" : "Завершить тест";
+      });
+    });
+  }
+
+  function finishQuiz() {
+    const total = quizState.questions.length;
+    const pct = Math.round((quizState.score / total) * 100);
+    if (!state.quizBest[quizState.cat] || pct > state.quizBest[quizState.cat]) {
+      state.quizBest[quizState.cat] = pct;
+      saveState();
+    }
+    let emoji = "📘", rank = "Новичок — стоит повторить правила";
+    if (pct === 100) { emoji = "🏆"; rank = "Знаток устава и законов!"; }
+    else if (pct >= 80) { emoji = "🥇"; rank = "Офицер — отличный результат!"; }
+    else if (pct >= 60) { emoji = "🥈"; rank = "Кадет — уверенный уровень"; }
+    else if (pct >= 40) { emoji = "🥉"; rank = "Гражданский — неплохое начало"; }
+
+    $("quizRunPanel").style.display = "none";
+    $("quizResultPanel").style.display = "block";
+    $("quizResEmoji").textContent = emoji;
+    $("quizResScore").textContent = `${quizState.score} из ${total} (${pct}%)`;
+    $("quizResRank").textContent = rank;
+    updateQuizBestLabel();
+  }
+
+  // Settings & Theme
+  function applyTheme(themeId) {
+    state.theme = themeId || "gold";
+    document.body.setAttribute("data-theme", state.theme);
+    document.querySelectorAll("[data-theme-pick]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.themePick === state.theme);
+    });
+    saveState();
+  }
+
+  function syncSettingsUI() {
+    $("setUserName").value = state.userName;
+    $("setUserRole").value = state.userRole;
+    $("setByokProvider").value = state.byokProvider;
+    $("setByokModel").value = state.byokModel;
+    $("setByokKey").value = state.byokKey;
+    $("setByokUrl").value = state.byokUrl;
+    $("chatProviderSelect").value = state.chatProvider;
+    applyTheme(state.theme);
+    syncChatModelOptions();
+  }
+
+  // Populate Category Select
+  function populateSearchCats() {
+    const sel = $("searchCatSelect");
+    sel.innerHTML = `<option value="Все">Все разделы</option>` +
+      CAT_ORDER.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  }
+
+  // Bind UI Events
+  function bindEvents() {
+    $("menuToggleBtn").addEventListener("click", () => {
+      document.body.classList.toggle("sidebar-open");
+    });
+    $("sidebarBackdrop").addEventListener("click", closeMobileSidebar);
+    $("brandHomeBtn").addEventListener("click", () => showView("home"));
+    $("userProfileBtn").addEventListener("click", () => showView("settings"));
+
+    document.querySelectorAll("[data-go]").forEach((b) => {
+      b.addEventListener("click", () => showView(b.dataset.go));
+    });
+
+    // Global header search
+    let topTimer = null;
+    $("topSearchInput").addEventListener("input", (e) => {
+      const val = e.target.value;
+      clearTimeout(topTimer);
+      topTimer = setTimeout(() => {
+        $("searchInput").value = val;
+        if (currentView !== "search") showView("search");
+        runSearchUI(val);
+      }, 120);
+    });
+    $("topSearchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        $("searchInput").value = e.target.value;
+        showView("search");
+        runSearchUI(e.target.value);
+      }
+    });
+
+    // Ctrl+K shortcut
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        $("topSearchInput").focus();
+        $("topSearchInput").select();
+      } else if (e.key === "Escape") {
+        closeMobileSidebar();
+      }
+    });
+
+    // Quick theme cycle
+    $("quickThemeBtn").addEventListener("click", () => {
+      const order = ["gold", "cyan", "emerald", "light"];
+      const next = order[(order.indexOf(state.theme) + 1) % order.length];
+      applyTheme(next);
+      toast(`Тема: ${next === "gold" ? "GSRP Navy Gold" : next}`);
+    });
+
+    // Search view controls
+    let sTimer = null;
+    $("searchInput").addEventListener("input", (e) => {
+      $("topSearchInput").value = e.target.value;
+      clearTimeout(sTimer);
+      sTimer = setTimeout(() => runSearchUI(e.target.value), 90);
+    });
+    $("searchClearBtn").addEventListener("click", () => {
+      $("searchInput").value = "";
+      $("topSearchInput").value = "";
+      runSearchUI("");
+      $("searchInput").focus();
+    });
+    $("searchCatSelect").addEventListener("change", () => runSearchUI($("searchInput").value));
+    document.querySelectorAll("[data-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        searchMode = btn.dataset.mode;
+        document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b === btn));
+        runSearchUI($("searchInput").value);
+      });
+    });
+    document.querySelectorAll("[data-sample]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const q = btn.dataset.sample;
+        $("searchInput").value = q;
+        $("topSearchInput").value = q;
+        runSearchUI(q);
+      });
+    });
+    $("askAiFromSearchBtn").addEventListener("click", () => {
+      const q = $("searchInput").value.trim();
+      if (q) sendQueryToChat(q);
+      else showView("chat");
+    });
+
+    // Voice buttons
+    $("topVoiceBtn").addEventListener("click", (e) => {
+      startVoice((t) => {
+        $("topSearchInput").value = t;
+        $("searchInput").value = t;
+        showView("search");
+        runSearchUI(t);
+      }, e.currentTarget);
+    });
+    $("searchVoiceBtn").addEventListener("click", (e) => {
+      startVoice((t) => {
+        $("searchInput").value = t;
+        $("topSearchInput").value = t;
+        runSearchUI(t);
+      }, e.currentTarget);
+    });
+    $("chatVoiceBtn").addEventListener("click", (e) => {
+      startVoice((t) => {
+        $("chatInput").value = t;
+        sendChatMessage(t);
+      }, e.currentTarget);
+    });
+
+    // Doc reader
+    $("docFilterInput").addEventListener("input", (e) => renderDocRules(currentDocTitle, e.target.value));
+    $("docCopyAllBtn").addEventListener("click", () => {
+      const rules = DATA.rules.filter((r) => r.p === currentDocTitle);
+      const txt = rules.map((r) => `${r.k ? `[${r.k}] ` : ""}${r.t ? r.t + " — " : ""}${r.b}${r.n ? ` (Наказание: ${r.n})` : ""}`).join("\n\n");
+      navigator.clipboard?.writeText(txt).then(() => toast("Документ скопирован"));
+    });
+
+    // AI Chat
+    $("chatProviderSelect").addEventListener("change", (e) => {
+      state.chatProvider = e.target.value;
+      saveState();
+      syncChatModelOptions();
+    });
+    $("chatModelSelect").addEventListener("change", (e) => {
+      state.chatModel = e.target.value;
+      saveState();
+    });
+    $("chatSendBtn").addEventListener("click", () => sendChatMessage($("chatInput").value));
+    $("chatInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendChatMessage($("chatInput").value);
+      }
+    });
+    $("chatClearBtn").addEventListener("click", () => {
+      chatHistory = [];
+      renderChatWelcome();
+      toast("Чат очищен");
+    });
+    document.querySelectorAll("[data-chat-q]").forEach((btn) => {
+      btn.addEventListener("click", () => sendChatMessage(btn.dataset.chatQ));
+    });
+
+    // Quiz
+    $("quizCatSelect").addEventListener("change", updateQuizBestLabel);
+    $("quizStartBtn").addEventListener("click", startQuiz);
+    $("quizNextBtn").addEventListener("click", () => {
+      quizState.idx++;
+      if (quizState.idx >= quizState.questions.length) finishQuiz();
+      else renderQuizQuestion();
+    });
+    $("quizAbortBtn").addEventListener("click", () => {
+      $("quizRunPanel").style.display = "none";
+      $("quizSetupPanel").style.display = "block";
+    });
+    $("quizRetryBtn").addEventListener("click", startQuiz);
+    $("quizHomeBtn").addEventListener("click", () => {
+      $("quizResultPanel").style.display = "none";
+      $("quizSetupPanel").style.display = "block";
+    });
+
+    // Favorites
+    $("favClearBtn").addEventListener("click", () => {
+      if (!state.favorites.length) return;
+      state.favorites = [];
+      saveState();
+      buildSidebar();
+      renderFavorites();
+      toast("Избранное очищено");
+    });
+
+    // Changelog
+    $("changelogRefreshBtn").addEventListener("click", async () => {
+      await fetchChangelog();
+      renderChangelog();
+      toast("Список обновлений обновлён");
+    });
+
+    // Settings
+    document.querySelectorAll("[data-theme-pick]").forEach((b) => {
+      b.addEventListener("click", () => applyTheme(b.dataset.themePick));
+    });
+    $("setByokProvider").addEventListener("change", (e) => {
+      const def = BYOK_ENDPOINTS[e.target.value]?.defaultModel || "";
+      if (def) $("setByokModel").value = def;
+    });
+    $("saveSettingsBtn").addEventListener("click", () => {
+      state.userName = $("setUserName").value.trim() || "Игрок GSRP";
+      state.userRole = $("setUserRole").value;
+      state.byokProvider = $("setByokProvider").value;
+      state.byokModel = $("setByokModel").value.trim();
+      state.byokKey = $("setByokKey").value.trim();
+      state.byokUrl = $("setByokUrl").value.trim() || "http://127.0.0.1:11435";
+      saveState();
+      syncChatModelOptions();
+      renderHome();
+      toast("Настройки сохранены ✓");
+    });
+    $("resetLocalDataBtn").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      state = { ...DEFAULT_STATE };
+      syncSettingsUI();
+      buildSidebar();
+      renderHome();
+      toast("Локальные данные сброшены");
+    });
+  }
+
+  // Boot
+  async function boot() {
+    try {
+      const [rulesResp, cfgResp] = await Promise.all([
+        fetch("data/rules.json"),
+        fetch("data/search_config.json"),
+      ]);
+      DATA = await rulesResp.json();
+      CFG = await cfgResp.json();
+      buildIndex();
+      populateSearchCats();
+      initQuizOptions();
+      buildSidebar();
+      syncSettingsUI();
+      bindEvents();
+      await fetchChangelog();
+      renderHome();
+      runSearchUI("");
+    } catch (err) {
+      $("loader").innerHTML = `<div style="color:#fca5a5; text-align:center; padding:24px;">
+        Ошибка загрузки базы правил: ${esc(err.message)}<br><small>Открой сайт через локальный сервер или GitHub Pages (не через file://).</small>
+      </div>`;
+      return;
+    }
+    $("loader").style.display = "none";
+  }
+
+  boot();
+})();
