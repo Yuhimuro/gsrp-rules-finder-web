@@ -1092,25 +1092,28 @@
       host.innerHTML = "";
       return;
     }
-    host.innerHTML = `<div class="doc-gallery-wrap">
-      <div class="doc-gallery-hdr">
-        <span>🖼 Карты, схемы и изображения из документа (${imgs.length})</span>
-        <span style="font-size:11.5px; color:var(--text-dim); font-weight:500;">Нажми, чтобы увеличить</span>
-      </div>
-      <div class="doc-gallery">
-        ${imgs
-          .map(
-            (im, idx) => `<button type="button" class="gal-card" data-gal-idx="${idx}">
-              <img class="gal-thumb" src="${esc(im.src)}" alt="${esc(im.caption || im.alt || pageTitle)}" loading="lazy" />
-              <div class="gal-cap">${esc(im.caption || im.alt || `Иллюстрация ${idx + 1}`)}</div>
-            </button>`
-          )
-          .join("")}
-      </div>
+    host.innerHTML = `<div style="margin:10px 0 6px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:9px 14px; background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius-sm);">
+      <span style="font-size:12.5px; color:var(--text-muted);">🖼 В этом документе <strong style="color:var(--accent);">${imgs.length}</strong> карт / иллюстраций — расположены прямо рядом со своими пунктами.</span>
+      <button type="button" class="btn btn-sm btn-ghost" id="docOpenGalleryBtn">Открыть все</button>
     </div>`;
-    host.querySelectorAll("[data-gal-idx]").forEach((btn) => {
-      btn.addEventListener("click", () => openLightbox(imgs, Number(btn.dataset.galIdx), pageTitle));
-    });
+    $("docOpenGalleryBtn")?.addEventListener("click", () => openLightbox(imgs, 0, pageTitle));
+  }
+
+  function renderInlineImages(list, pageTitle, allImgs) {
+    if (!list || !list.length) return "";
+    const singleCls = list.length === 1 ? " single" : "";
+    return `<div class="inline-img-strip${singleCls}">
+      ${list
+        .map((im) => {
+          const gi = Math.max(0, allImgs.indexOf(im));
+          const cap = im.caption || im.alt || `Иллюстрация ${gi + 1}`;
+          return `<button type="button" class="gal-card" data-inline-gal="${gi}" title="Увеличить">
+            <img class="gal-thumb" src="${esc(im.src)}" alt="${esc(cap)}" loading="lazy" />
+            <div class="gal-cap">${esc(cap)}</div>
+          </button>`;
+        })
+        .join("")}
+    </div>`;
   }
 
   function openLightbox(items, idx, fallbackTitle = "") {
@@ -1250,6 +1253,18 @@
       return;
     }
 
+    const allImgs = IMAGES.pages[pageTitle] || [];
+    const imgsByUid = new Map();
+    const unanchoredImgs = [];
+    for (const im of allImgs) {
+      if (im.anchor_uid && rules.some((rr) => rr.u === im.anchor_uid)) {
+        if (!imgsByUid.has(im.anchor_uid)) imgsByUid.set(im.anchor_uid, []);
+        imgsByUid.get(im.anchor_uid).push(im);
+      } else {
+        unanchoredImgs.push(im);
+      }
+    }
+
     let html = "";
     let lastSec = null;
     for (const r of rules) {
@@ -1262,10 +1277,21 @@
         lastSec = "";
       }
       html += renderRuleCard(r, { showCrumb: false, hlTerms: q ? tokenize(q) : null });
+      const anchored = imgsByUid.get(r.u);
+      if (anchored && anchored.length) {
+        html += renderInlineImages(anchored, pageTitle, allImgs);
+      }
     }
     html += `</div>`;
+    if (unanchoredImgs.length && !q) {
+      html += `<div class="doc-section-hdr">🖼 Дополнительные изображения</div>`;
+      html += renderInlineImages(unanchoredImgs, pageTitle, allImgs);
+    }
     host.innerHTML = html;
     bindRuleCardActions(host);
+    host.querySelectorAll("[data-inline-gal]").forEach((btn) => {
+      btn.addEventListener("click", () => openLightbox(allImgs, Number(btn.dataset.inlineGal), pageTitle));
+    });
   }
 
   // Home View
@@ -1664,7 +1690,7 @@
   function renderChatWelcome() {
     const box = $("chatMessages");
     box.innerHTML = `<div class="msg msg-ai">
-      <div class="msg-hdr">🤖 GSRP ИИ-помощник</div>
+      <div class="msg-hdr">🤖 GSRP Codex ИИ</div>
 Привет! Я подключён ко всей базе правил Genius Sculptor RolePlay (<strong>${DATA.rules.length}</strong> пунктов и статей).
 Опиши любую RP-ситуацию или спроси про статью — я подберу подходящие пункты и объясню наказание.
 
