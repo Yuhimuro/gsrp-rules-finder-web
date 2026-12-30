@@ -18,6 +18,7 @@
       short: "Гражданский",
       icon: "👤",
       color: "#eab308",
+      ranks: [],
       docs: [],
       homeCards: [
         { ic: "📜", title: "Общие правила", desc: "Базовые правила сервера и наказания.", doc: "Общие правила" },
@@ -34,6 +35,7 @@
       short: "Полиция",
       icon: "🚓",
       color: "#3b82f6",
+      ranks: ["Кадет", "Офицер", "Старший офицер", "Детектив", "Сержант", "Лейтенант", "Капитан", "Заместитель Шефа", "Шеф полиции"],
       docs: ["Устав Полиции/SWAT", "Правила Полиции", "Процессуальный Кодекс", "Дорожный Кодекс", "Закон \"Об обороте вооружения\"", "Полиция"],
       homeCards: [
         { ic: "📘", title: "Устав Полиции/SWAT", desc: "Права, обязанности и субординация сотрудников.", doc: "Устав Полиции/SWAT" },
@@ -50,6 +52,7 @@
       short: "SWAT",
       icon: "🛡",
       color: "#60a5fa",
+      ranks: ["Стажёр SWAT", "Боец SWAT", "Старший боец", "Снайпер / Специалист", "Командир отряда", "Зам. командира SWAT", "Командир SWAT"],
       docs: ["Устав Полиции/SWAT", "Правила SWAT", "Рейды/обыски", "Закон \"О закрытых и охраняемых территориях\"", "SWAT"],
       homeCards: [
         { ic: "🛡", title: "Правила SWAT", desc: "Спецоперации, штурм и работа спецподразделения.", doc: "Правила SWAT" },
@@ -66,6 +69,7 @@
       short: "Гвардия",
       icon: "🪖",
       color: "#22c55e",
+      ranks: ["Рекрут", "Рядовой", "Капрал", "Сержант", "Прапорщик", "Лейтенант", "Капитан", "Майор", "Полковник", "Генерал"],
       docs: ["Устав Гвардии", "Правила Гвардии", "Конвоирование поставок", "Закон \"О закрытых и охраняемых территориях\"", "Гвардия"],
       homeCards: [
         { ic: "🪖", title: "Устав Гвардии", desc: "Дисциплина, служба и обязанности бойцов.", doc: "Устав Гвардии" },
@@ -82,6 +86,7 @@
       short: "EMS",
       icon: "🚑",
       color: "#ef4444",
+      ranks: ["Интерн", "Фельдшер", "Парамедик", "Врач", "Хирург", "Старший врач", "Зав. отделением", "Зам. главврача", "Главврач"],
       docs: ["Устав Медиков", "Правила Медиков", "Этический кодекс", "Медики"],
       homeCards: [
         { ic: "🚑", title: "Устав Медиков", desc: "Обязанности, лечение и регламент EMS.", doc: "Устав Медиков" },
@@ -98,6 +103,7 @@
       short: "GOV / Суд",
       icon: "🏛",
       color: "#f59e0b",
+      ranks: ["Стажёр", "Сотрудник охраны", "Начальник охраны", "Адвокат", "Прокурор", "Судья", "Министр", "Вице-губернатор", "Губернатор"],
       docs: [
         "Устав Правительства",
         "Правила Правительства",
@@ -123,6 +129,7 @@
       short: "Крайм",
       icon: "🕶",
       color: "#a855f7",
+      ranks: ["Новобранец", "Солдат", "Боевик", "Капо", "Советник", "Зам. лидера", "Босс / Лидер"],
       docs: ["Правила Мафии", "Банки/Капты/Аирдропы/PVP", "Рейды/обыски", "Итальянская Мафия", "Русская Мафия", "Японская Мафия"],
       homeCards: [
         { ic: "🕶", title: "Правила Мафии", desc: "Ограбления, похищения и регламент крайма.", doc: "Правила Мафии" },
@@ -151,42 +158,124 @@
     quizBest: {},
   };
 
-  const PUTER_MODELS = [
+  let PUTER_MODELS = [
     ["gpt-4o-mini", "GPT-4o mini (быстрый)"],
+    ["gpt-5.5", "GPT-5.5 (OpenAI)"],
     ["gpt-4o", "GPT-4o"],
+    ["gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite"],
+    ["gemini-3.8-flash", "Gemini 3.8 Flash"],
     ["gemini-2.0-flash", "Gemini 2.0 Flash"],
-    ["claude-sonnet-4", "Claude Sonnet 4"],
+    ["claude-sonnet-4-5", "Claude Sonnet 4.5"],
+    ["claude-opus-4-8", "Claude Opus 4.8"],
     ["deepseek-chat", "DeepSeek Chat"],
+    ["deepseek-reasoner", "DeepSeek Reasoner"],
+    ["grok-3-mini", "Grok 3 Mini"],
+  ];
+  let puterLiveLoaded = false;
+
+  const OLLAMA_MODELS = [
+    "qwen2.5:1.5b", "qwen2.5:3b", "qwen2.5:7b",
+    "qwen3:1.7b", "qwen3:4b", "qwen3:8b",
+    "gemma3:1b", "gemma3:4b", "llama3.2:1b", "llama3.2:3b",
+    "deepseek-r1:1.5b", "deepseek-r1:7b", "mistral:7b", "phi4-mini",
   ];
 
   const BYOK_ENDPOINTS = {
-    gemini: { defaultModel: "gemini-2.5-flash-lite" },
-    groq: {
-      url: "https://api.groq.com/openai/v1/chat/completions",
-      defaultModel: "llama-3.3-70b-versatile",
+    gemini: {
+      label: "Google Gemini",
+      defaultModel: "gemini-3.5-flash-lite",
+      models: [
+        "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.8-flash",
+        "gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash",
+        "gemini-3.1-pro-preview", "gemini-4-hydrogen", "gemini-4-argon", "gemini-4-carbon",
+      ],
     },
     openrouter: {
+      label: "OpenRouter",
       url: "https://openrouter.ai/api/v1/chat/completions",
-      defaultModel: "deepseek/deepseek-chat-v3-0324:free",
+      defaultModel: "openrouter/free",
+      models: [
+        "openrouter/free",
+        "google/gemini-2.0-flash-exp:free",
+        "meta-llama/llama-3.3-70b-instruct:free",
+        "deepseek/deepseek-chat-v3-0324:free",
+        "anthropic/claude-sonnet-5-5",
+        "x-ai/grok-4.7",
+        "openai/gpt-4o-mini",
+      ],
     },
-    deepseek: {
-      url: "https://api.deepseek.com/chat/completions",
-      defaultModel: "deepseek-chat",
+    groq: {
+      label: "Groq",
+      url: "https://api.groq.com/openai/v1/chat/completions",
+      defaultModel: "llama-3.3-70b-versatile",
+      models: [
+        "llama-3.3-70b-versatile", "llama-3.1-8b-instant",
+        "gpt-oss-20b", "gpt-oss-120b",
+        "qwen/qwen3-32b", "qwen/qwen3.8-27b", "mixtral-8x7b-32768",
+      ],
     },
     grok: {
+      label: "xAI Grok",
       url: "https://api.x.ai/v1/chat/completions",
-      defaultModel: "grok-3-mini",
+      defaultModel: "grok-4.7",
+      models: [
+        "grok-4.7", "grok-4.6", "grok-4.5", "grok-4.3", "grok-4.20",
+        "grok-3", "grok-3-mini", "grok-3-fast", "grok-2-latest",
+      ],
+    },
+    claude: {
+      label: "Anthropic Claude",
+      url: "https://api.anthropic.com/v1/messages",
+      defaultModel: "claude-sonnet-5-5",
+      models: [
+        "claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5",
+        "claude-sonnet-4-5", "claude-haiku-4-5", "claude-opus-4-5",
+        "claude-3-7-sonnet-latest", "claude-3-5-sonnet-latest", "claude-3-5-haiku-latest",
+      ],
     },
     openai: {
+      label: "OpenAI / ChatGPT",
       url: "https://api.openai.com/v1/chat/completions",
       defaultModel: "gpt-4o-mini",
+      models: [
+        "gpt-4o-mini", "gpt-4o", "gpt-4.1-nano", "gpt-4.1-mini", "gpt-4.1",
+        "o4-mini", "o3-mini", "gpt-6-luna", "gpt-6.1-terra", "gpt-6.1-sol",
+        "gpt-6.2-sol", "gpt-6.3-astra",
+      ],
+    },
+    deepseek: {
+      label: "DeepSeek",
+      url: "https://api.deepseek.com/chat/completions",
+      defaultModel: "deepseek-chat",
+      models: ["deepseek-chat", "deepseek-reasoner", "deepseek-flash", "deepseek-v4-pro"],
     },
     mistral: {
+      label: "Mistral AI",
       url: "https://api.mistral.ai/v1/chat/completions",
       defaultModel: "mistral-small-latest",
+      models: ["mistral-small-latest", "mistral-medium-latest", "mistral-large-latest", "codestral-latest"],
     },
-    custom: { url: "", defaultModel: "local-model" },
+    custom: {
+      label: "Свой API",
+      url: "",
+      defaultModel: "gpt-4o-mini",
+      models: ["gpt-4o-mini"],
+    },
   };
+
+  const WEB_AI_CATALOG = [
+    { id: "puter", mode: "puter", name: "Puter.js (500+ моделей)", badge: "Без ключа", badgeCls: "ai-badge-free", desc: "GPT, Claude, Gemini, DeepSeek, Grok прямо из браузера (бесплатный вход Puter).", sample: "puter.ai.listModels() — обновляется вживую" },
+    { id: "local_smart", mode: "local_smart", name: "Встроенный разбор", badge: "Без входа", badgeCls: "ai-badge-free", desc: "Мгновенный RAG-поиск и анализ по базе 1 969 правил без интернета и лимитов.", sample: "Всегда доступен" },
+    { id: "openrouter", mode: "byok", prov: "openrouter", name: "OpenRouter", badge: "Есть :free", badgeCls: "ai-badge-key", desc: "Роутер openrouter/free + Llama 3.3, DeepSeek, Gemini, Claude, Grok.", sample: `${BYOK_ENDPOINTS.openrouter.models.length} моделей в списке` },
+    { id: "gemini", mode: "byok", prov: "gemini", name: "Google Gemini", badge: "Свой ключ", badgeCls: "ai-badge-key", desc: "Быстрые Flash-модели с бесплатным лимитом Google AI Studio.", sample: `${BYOK_ENDPOINTS.gemini.models.length} моделей` },
+    { id: "groq", mode: "byok", prov: "groq", name: "Groq", badge: "Свой ключ", badgeCls: "ai-badge-key", desc: "Сверхбыстрые Llama, Qwen 3 и GPT-OSS (есть free tier).", sample: `${BYOK_ENDPOINTS.groq.models.length} моделей` },
+    { id: "grok", mode: "byok", prov: "grok", name: "xAI Grok", badge: "Свой ключ", badgeCls: "ai-badge-key", desc: "Линейка Grok 4.x и Grok 3 напрямую через api.x.ai.", sample: `${BYOK_ENDPOINTS.grok.models.length} моделей` },
+    { id: "claude", mode: "byok", prov: "claude", name: "Anthropic Claude", badge: "Свой ключ", badgeCls: "ai-badge-key", desc: "Claude Sonnet / Opus / Haiku (прямой браузерный заголовок CORS).", sample: `${BYOK_ENDPOINTS.claude.models.length} моделей` },
+    { id: "openai", mode: "byok", prov: "openai", name: "OpenAI / ChatGPT", badge: "Свой ключ", badgeCls: "ai-badge-key", desc: "GPT-4o, GPT-4.1, o4-mini и актуальная серия GPT-6.", sample: `${BYOK_ENDPOINTS.openai.models.length} моделей` },
+    { id: "deepseek", mode: "byok", prov: "deepseek", name: "DeepSeek", badge: "Свой ключ", badgeCls: "ai-badge-key", desc: "DeepSeek Chat, Reasoner, Flash и V4 Pro.", sample: `${BYOK_ENDPOINTS.deepseek.models.length} моделей` },
+    { id: "mistral", mode: "byok", prov: "mistral", name: "Mistral AI", badge: "Свой ключ", badgeCls: "ai-badge-key", desc: "Mistral Small / Medium / Large и Codestral.", sample: `${BYOK_ENDPOINTS.mistral.models.length} моделей` },
+    { id: "ollama", mode: "ollama", name: "Локальная Ollama (ПК)", badge: "Локально", badgeCls: "ai-badge-local", desc: "Твои модели на ПК (127.0.0.1:11435, нужен OLLAMA_ORIGINS=*).", sample: `${OLLAMA_MODELS.length} популярных моделей` },
+  ];
 
   const EN_CHARS = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
   const RU_CHARS = "йцукенгшщзхъфывапролджэячсмитьбюё";
@@ -1271,21 +1360,124 @@
   function syncChatModelOptions() {
     const prov = $("chatProviderSelect").value;
     const ms = $("chatModelSelect");
+    const refreshBtn = $("chatRefreshModelsBtn");
     if (prov === "puter") {
       ms.style.display = "";
-      ms.innerHTML = PUTER_MODELS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+      refreshBtn.style.display = "";
+      ms.innerHTML = PUTER_MODELS.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
       ms.value = PUTER_MODELS.some(([v]) => v === state.chatModel) ? state.chatModel : PUTER_MODELS[0][0];
-      $("chatHint").textContent = "🆓 Puter.js использует бесплатный вход в аккаунт Puter — твой личный API-ключ не нужен и ничего не раскрывается на GitHub.";
+      $("chatHint").textContent = puterLiveLoaded
+        ? `🆓 Puter.js: загружено ${PUTER_MODELS.length} живых моделей (включая GPT, Claude, Gemini, DeepSeek). Вход в аккаунт Puter нужен только при отправке.`
+        : "🆓 Puter.js (без API-ключа на сайте). Нажми 🔄, чтобы подгрузить полный живой список из 500+ моделей!";
     } else if (prov === "local_smart") {
       ms.style.display = "none";
+      refreshBtn.style.display = "none";
       $("chatHint").textContent = "⚡ Мгновенный разбор прямо в браузере по базе 1 969 правил (без интернета, без входа и без лимитов).";
     } else if (prov === "byok") {
-      ms.style.display = "none";
-      $("chatHint").textContent = `🔑 Используется твой ключ из Настроек (${state.byokProvider} / ${state.byokModel}). Хранится только в браузере.`;
+      ms.style.display = "";
+      refreshBtn.style.display = "none";
+      const bp = BYOK_ENDPOINTS[state.byokProvider] || BYOK_ENDPOINTS.gemini;
+      const list = bp.models || [];
+      const cur = state.byokModel || bp.defaultModel;
+      const opts = list.includes(cur) ? list : [cur, ...list];
+      ms.innerHTML = opts.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+      ms.value = cur;
+      $("chatHint").textContent = `🔑 Используется твой ключ из Настроек (${bp.label || state.byokProvider} / ${cur}). Хранится только в браузере.`;
     } else {
-      ms.style.display = "none";
+      ms.style.display = "";
+      refreshBtn.style.display = "none";
+      const cur = state.byokModel && OLLAMA_MODELS.includes(state.byokModel) ? state.byokModel : OLLAMA_MODELS[0];
+      ms.innerHTML = OLLAMA_MODELS.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+      ms.value = cur;
       $("chatHint").textContent = `🖥 Локальная Ollama: ${state.byokUrl || "http://127.0.0.1:11435"}. Убедись, что включён OLLAMA_ORIGINS=*.`;
     }
+  }
+
+  async function refreshPuterModelsLive() {
+    if (!window.puter?.ai?.listModels) {
+      toast("Puter.js не загрузился (проверь блокировщик рекламы)");
+      return;
+    }
+    toast("Загружаю актуальный список моделей Puter...");
+    try {
+      const list = await window.puter.ai.listModels();
+      if (!Array.isArray(list) || !list.length) {
+        toast("Puter вернул пустой список моделей");
+        return;
+      }
+      const next = [];
+      const seen = new Set();
+      for (const m of list) {
+        const id = typeof m === "string" ? m : (m.id || m.puterId || "");
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        const vendor = typeof m === "object" && m.provider ? `${m.provider} • ` : "";
+        next.push([id, `${vendor}${id}`]);
+      }
+      next.sort((a, b) => a[1].localeCompare(b[1]));
+      PUTER_MODELS = next;
+      puterLiveLoaded = true;
+      state.chatProvider = "puter";
+      $("chatProviderSelect").value = "puter";
+      syncChatModelOptions();
+      renderAiCatalog();
+      toast(`Загружено моделей Puter: ${next.length} ✓`);
+    } catch (err) {
+      toast(`Ошибка загрузки моделей: ${err.message || err}`);
+    }
+  }
+
+  function syncByokModelDropdown(providerId, wantedModel) {
+    const bp = BYOK_ENDPOINTS[providerId] || BYOK_ENDPOINTS.gemini;
+    const ms = $("setByokModelSelect");
+    const inp = $("setByokModel");
+    if (!ms || !inp) return;
+    const target = wantedModel || bp.defaultModel || "";
+    const opts = bp.models.includes(target) ? bp.models : [target, ...bp.models];
+    ms.innerHTML = opts.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
+    ms.value = target;
+    inp.value = target;
+  }
+
+  function renderAiCatalog() {
+    const host = $("aiCatalogGrid");
+    if (!host) return;
+    host.innerHTML = WEB_AI_CATALOG.map((item) => {
+      const active =
+        (item.mode === "puter" && state.chatProvider === "puter") ||
+        (item.mode === "local_smart" && state.chatProvider === "local_smart") ||
+        (item.mode === "ollama" && state.chatProvider === "ollama") ||
+        (item.mode === "byok" && state.chatProvider === "byok" && state.byokProvider === item.prov);
+      const sample = item.id === "puter" && puterLiveLoaded
+        ? `${PUTER_MODELS.length} моделей загружено вживую`
+        : item.sample;
+      return `<button type="button" class="ai-cat-card ${active ? "active" : ""}" data-ai-card="${item.id}">
+        <div class="ai-cat-top">
+          <span class="ai-cat-name">${esc(item.name)}</span>
+          <span class="ai-badge ${item.badgeCls}">${esc(item.badge)}</span>
+        </div>
+        <div class="ai-cat-desc">${esc(item.desc)}</div>
+        <div class="ai-cat-models">${esc(sample)}</div>
+      </button>`;
+    }).join("");
+    host.querySelectorAll("[data-ai-card]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const item = WEB_AI_CATALOG.find((x) => x.id === btn.dataset.aiCard);
+        if (!item) return;
+        state.chatProvider = item.mode;
+        $("chatProviderSelect").value = item.mode;
+        if (item.mode === "byok" && item.prov) {
+          state.byokProvider = item.prov;
+          $("setByokProvider").value = item.prov;
+          syncByokModelDropdown(item.prov, BYOK_ENDPOINTS[item.prov].defaultModel);
+          state.byokModel = $("setByokModel").value;
+        }
+        saveState();
+        syncChatModelOptions();
+        renderAiCatalog();
+        toast(`Выбран ИИ: ${item.name}`);
+      });
+    });
   }
 
   function renderChatWelcome() {
@@ -1396,6 +1588,24 @@
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error?.message || `HTTP ${resp.status}`);
       return data.candidates?.[0]?.content?.parts?.[0]?.text || "Пустой ответ от Gemini.";
+    }
+
+    if (prov === "claude") {
+      const sysMsg = messages.find((m) => m.role === "system")?.content || "";
+      const msgs = messages.filter((m) => m.role !== "system");
+      const resp = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": key,
+          "anthropic-version": "2023-06-01",
+          "anthropic-dangerous-direct-browser-access": "true",
+        },
+        body: JSON.stringify({ model, max_tokens: 1024, system: sysMsg, messages: msgs }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error?.message || `HTTP ${resp.status}`);
+      return data.content?.map((c) => c.text || "").join("") || "Пустой ответ от Claude.";
     }
 
     const url =
@@ -1687,11 +1897,28 @@
   }
 
   // Auth Modal & Accounts
+  function populateRankSelect(selectEl, factionId, selectedValue = "") {
+    if (!selectEl) return;
+    const fac = getFaction(factionId);
+    if (!fac.ranks || !fac.ranks.length) {
+      selectEl.innerHTML = `<option value="">Гражданский</option>`;
+      return;
+    }
+    selectEl.innerHTML = `<option value="">— Выбери звание / должность —</option>` +
+      fac.ranks.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join("");
+    if (selectedValue && fac.ranks.includes(selectedValue)) {
+      selectEl.value = selectedValue;
+    } else {
+      selectEl.value = "";
+    }
+  }
+
   function populateFactionUI() {
     const sel = $("setUserFaction");
     if (sel) {
       sel.innerHTML = FACTIONS.map((f) => `<option value="${f.id}">${f.icon} ${esc(f.name)}</option>`).join("");
     }
+    populateRankSelect($("regRank"), regSelectedFaction, "");
     const grid = $("regFactionGrid");
     if (grid) {
       grid.innerHTML = FACTIONS.map(
@@ -1703,6 +1930,7 @@
         btn.addEventListener("click", () => {
           regSelectedFaction = btn.dataset.facPick;
           grid.querySelectorAll("[data-fac-pick]").forEach((b) => b.classList.toggle("active", b === btn));
+          populateRankSelect($("regRank"), regSelectedFaction, "");
           $("regRankWrap").style.display = regSelectedFaction === "civilian" ? "none" : "flex";
         });
       });
@@ -1820,16 +2048,18 @@
   }
 
   function syncSettingsUI() {
+    const facId = getFaction(state.faction).id;
     $("setUserName").value = state.userName;
-    $("setUserFaction").value = getFaction(state.faction).id;
-    $("setUserRank").value = state.rank || "";
+    $("setUserFaction").value = facId;
+    populateRankSelect($("setUserRank"), facId, state.rank || "");
     $("setByokProvider").value = state.byokProvider;
-    $("setByokModel").value = state.byokModel;
+    syncByokModelDropdown(state.byokProvider, state.byokModel);
     $("setByokKey").value = state.byokKey;
     $("setByokUrl").value = state.byokUrl;
     $("chatProviderSelect").value = state.chatProvider;
     applyTheme(state.theme);
     syncChatModelOptions();
+    renderAiCatalog();
     renderSettingsAccounts();
   }
 
@@ -1936,7 +2166,28 @@
     });
 
     $("setUserFaction").addEventListener("change", (e) => {
-      $("setRankField").style.display = e.target.value === "civilian" ? "none" : "flex";
+      const fid = e.target.value;
+      populateRankSelect($("setUserRank"), fid, "");
+      $("setRankField").style.display = fid === "civilian" ? "none" : "flex";
+    });
+
+    // Отдельная кнопка сохранения аккаунта, фракции и звания
+    $("saveAccountBtn").addEventListener("click", () => {
+      const newNick = $("setUserName").value.trim() || "Гость";
+      const newFac = $("setUserFaction").value || "civilian";
+      const newRank = newFac === "civilian" ? "" : $("setUserRank").value;
+      if (newNick.length < 2) {
+        toast("Ник должен быть минимум 2 символа");
+        return;
+      }
+      state.userName = newNick;
+      state.faction = newFac;
+      state.rank = newRank;
+      saveState();
+      buildSidebar();
+      renderSettingsAccounts();
+      renderHome();
+      toast(`Аккаунт сохранён: ${newNick} (${getRoleDisplay()}) ✓`);
     });
 
     document.querySelectorAll("[data-go]").forEach((b) => {
@@ -2055,9 +2306,14 @@
       syncChatModelOptions();
     });
     $("chatModelSelect").addEventListener("change", (e) => {
-      state.chatModel = e.target.value;
+      const prov = $("chatProviderSelect").value;
+      if (prov === "puter") state.chatModel = e.target.value;
+      else state.byokModel = e.target.value;
       saveState();
+      syncChatModelOptions();
     });
+    $("chatRefreshModelsBtn").addEventListener("click", refreshPuterModelsLive);
+    $("settingsRefreshPuterBtn").addEventListener("click", refreshPuterModelsLive);
     $("chatSendBtn").addEventListener("click", () => sendChatMessage($("chatInput").value));
     $("chatInput").addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
@@ -2115,25 +2371,20 @@
     });
     $("setByokProvider").addEventListener("change", (e) => {
       const def = BYOK_ENDPOINTS[e.target.value]?.defaultModel || "";
-      if (def) $("setByokModel").value = def;
+      syncByokModelDropdown(e.target.value, def);
+    });
+    $("setByokModelSelect").addEventListener("change", (e) => {
+      $("setByokModel").value = e.target.value;
     });
     $("saveSettingsBtn").addEventListener("click", () => {
-      const newNick = $("setUserName").value.trim() || "Гость";
-      const newFac = $("setUserFaction").value || "civilian";
-      const newRank = newFac === "civilian" ? "" : $("setUserRank").value.trim();
-      state.userName = newNick;
-      state.faction = newFac;
-      state.rank = newRank;
       state.byokProvider = $("setByokProvider").value;
-      state.byokModel = $("setByokModel").value.trim();
+      state.byokModel = $("setByokModel").value.trim() || $("setByokModelSelect").value;
       state.byokKey = $("setByokKey").value.trim();
       state.byokUrl = $("setByokUrl").value.trim() || "http://127.0.0.1:11435";
       saveState();
-      buildSidebar();
       syncChatModelOptions();
-      renderSettingsAccounts();
-      renderHome();
-      toast("Настройки и фракция сохранены ✓");
+      renderAiCatalog();
+      toast("Настройки ИИ сохранены ✓");
     });
     $("resetLocalDataBtn").addEventListener("click", () => {
       localStorage.removeItem(STORAGE_KEY);
