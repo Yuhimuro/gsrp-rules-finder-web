@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GSRP Rules Finder — Портал правил и законов Genius Sculptor RolePlay</title>
+  <meta name="description" content="Веб-портал правил, уставов, законов, тестов и бесплатного ИИ-помощника для Genius Sculptor RolePlay." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23facc15'/%3E%3Cstop offset='1' stop-color='%23b45309'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%230d1424'/%3E%3Cpath d='M32 10l18 7v14c0 12-7.5 20.5-18 24-10.5-3.5-18-12-18-24V17l18-7z' fill='url(%23g)'/%3E%3Ctext x='32' y='40' font-size='18' font-weight='800' text-anchor='middle' fill='%230b1120' font-family='Arial'%3EGS%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
+  <!-- Бесплатный ИИ в браузере без API-ключей на сервере (Puter.js) -->
+  <script defer src="https://js.puter.com/v2/"></script>
+</head>
+<body data-theme="gold">
+  <div id="loader" class="loader-overlay">
+    <div class="spinner"></div>
+    <div style="color: var(--text-muted); font-weight: 600;">Загрузка базы правил GSRP...</div>
+  </div>
+
+  <!-- Верхняя панель -->
+  <header class="topbar">
+    <div class="brand-wrap" id="brandHomeBtn" title="На главную">
+      <button class="menu-btn" id="menuToggleBtn" aria-label="Меню">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <div class="brand-badge">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2L4 5v6.2c0 5.1 3.4 9.7 8 10.8 4.6-1.1 8-5.7 8-10.8V5l-8-3z" fill="#0b1120"/>
+          <path d="M12 6.8l1.6 3.2 3.5.5-2.5 2.5.6 3.5-3.2-1.7-3.2 1.7.6-3.5-2.5-2.5 3.5-.5L12 6.8z" fill="#eab308"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-title">GSRP RULES FINDER</span>
+        <span class="brand-sub">Genius Sculptor RolePlay</span>
+      </div>
+    </div>
+
+    <div class="global-search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-dim)" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+      <input id="topSearchInput" type="text" placeholder="Поиск по документам... (дм, ук 6.2, лив рп)" autocomplete="off" />
+      <span class="search-kbd">Ctrl+K</span>
+      <button class="icon-btn" id="topVoiceBtn" title="Голосовой поиск (Chrome/Edge)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>
+      </button>
+    </div>
+
+    <div class="topbar-right">
+      <button class="btn btn-sm btn-ghost" id="quickThemeBtn" title="Сменить тему">🎨</button>
+      <a class="btn btn-sm btn-accent" href="https://github.com/Yuhimuro/gsrp-rules-finder-updates/releases/latest" target="_blank" rel="noopener">
+        ⬇ <span class="dl-text">Скачать .exe v1.0.0</span>
+      </a>
+      <div class="user-pill" id="userProfileBtn" title="Изменить имя и роль">
+        <span class="user-name" id="headerUserName">Игрок GSRP</span>
+        <span class="user-role" id="headerUserRole">Гражданский</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell">
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Боковое меню -->
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <!-- Основной контент -->
+    <main class="main">
+      <!-- Главная -->
+      <section class="view active" id="view-home">
+        <h1 class="page-hero-title" id="homeGreeting">Добро пожаловать, Игрок GSRP</h1>
+        <p class="page-sub">Твоя роль: <strong id="homeRole">Гражданский</strong> • Единый справочник правил, законов, тестов и ИИ-помощник</p>
+
+        <div class="cards-grid" id="homeQuickCards"></div>
+
+        <div class="stats-row" id="homeStats"></div>
+
+        <div class="panel" id="homeChangelogCard">
+          <div class="panel-title">
+            <span>📢 Последние обновления</span>
+            <button class="btn btn-sm btn-ghost" data-go="changelog">Все обновления →</button>
+          </div>
+          <div id="homeLatestPost" style="color: var(--text-muted);"></div>
+        </div>
+      </section>
+
+      <!-- Поиск -->
+      <section class="view" id="view-search">
+        <h1 class="page-hero-title">Поиск по правилам и законам</h1>
+        <p class="page-sub">Понимает аббревиатуры (<strong>ук, ак, пк, дк, оп</strong>), RP-сленг (<strong>дм, рдм, вдм, ливрп</strong>), опечатки, неверную раскладку и живые ситуации.</p>
+
+        <div class="panel">
+          <div class="search-bar-panel">
+            <div class="search-big-wrap">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-dim)" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+              <input id="searchInput" type="text" placeholder="Например: меня чел убил в городе без оружия, или ук 6.2" autocomplete="off" />
+              <button class="icon-btn" id="searchClearBtn" title="Очистить">✕</button>
+              <button class="icon-btn" id="searchVoiceBtn" title="Голосовой ввод">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              </button>
+            </div>
+            <div class="seg-toggle">
+              <button class="seg-btn active" id="modeContextBtn" data-mode="context">🧠 Контекстный</button>
+              <button class="seg-btn" id="modeStrictBtn" data-mode="strict">🎯 Строгий</button>
+            </div>
+            <select class="select-ctrl" id="searchCatSelect">
+              <option value="Все">Все разделы</option>
+            </select>
+            <button class="btn btn-accent" id="askAiFromSearchBtn" title="Разобрать запрос через ИИ">🤖 Спросить ИИ</button>
+          </div>
+          <div class="chips-row" id="searchMetaChips"></div>
+          <div class="chips-row" style="margin-top: 8px;">
+            <span style="font-size: 12px; color: var(--text-dim); align-self: center;">Быстрые примеры:</span>
+            <button class="chip chip-btn" data-sample="ук 6.2">ук 6.2</button>
+            <button class="chip chip-btn" data-sample="дм">дм</button>
+            <button class="chip chip-btn" data-sample="меня чел убил в городе без оружия">убил в городе без оружия</button>
+            <button class="chip chip-btn" data-sample="вышел из игры во время разборок">лив с разборок</button>
+            <button class="chip chip-btn" data-sample="сбил машиной">дб / наезд</button>
+            <button class="chip chip-btn" data-sample="пк задержание">пк задержание</button>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin: 12px 0;">
+          <span id="searchCountLbl" style="color: var(--text-muted); font-size: 13px;"></span>
+        </div>
+        <div class="rules-list" id="searchResults"></div>
+      </section>
+
+      <!-- Просмотр документа -->
+      <section class="view" id="view-doc">
+        <div style="display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:14px;">
+          <div>
+            <div id="docBreadcrumb" style="font-size:12px; color:var(--accent); font-weight:700; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:4px;"></div>
+            <h1 class="page-hero-title" id="docTitle" style="font-size:24px;">Документ</h1>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a class="btn btn-sm btn-ghost" id="docSourceLink" href="#" target="_blank" rel="noopener">🌐 Открыть оригинал</a>
+            <button class="btn btn-sm btn-ghost" id="docCopyAllBtn">📋 Копировать всё</button>
+          </div>
+        </div>
+
+        <div class="panel" style="padding:12px 14px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+          <input id="docFilterInput" class="text-ctrl" style="flex:1; min-width:200px;" placeholder="Фильтр внутри этого документа..." />
+          <span id="docStatsLbl" style="color:var(--text-muted); font-size:12.5px;"></span>
+        </div>
+
+        <div id="docContent"></div>
+      </section>
+
+      <!-- ИИ-чат -->
+      <section class="view" id="view-chat">
+        <h1 class="page-hero-title" style="font-size:24px; margin-bottom:14px;">🤖 Бесплатный ИИ-помощник (GSRP RAG)</h1>
+
+        <div class="chat-wrap">
+          <div class="chat-header">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+              <span style="font-size:12px; color:var(--text-muted); font-weight:600;">Режим ИИ:</span>
+              <select class="select-ctrl" id="chatProviderSelect">
+                <option value="puter">🆓 Бесплатный ИИ (Puter.js — без ключа)</option>
+                <option value="local_smart">⚡ Встроенный разбор (мгновенно, без входа)</option>
+                <option value="byok">🔑 Свой API-ключ (Gemini / Groq / OpenRouter / др.)</option>
+                <option value="ollama">🖥 Локальная Ollama (127.0.0.1)</option>
+              </select>
+              <select class="select-ctrl" id="chatModelSelect" title="Модель"></select>
+            </div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button class="btn btn-sm btn-ghost" data-go="settings">⚙ Настройки ИИ</button>
+              <button class="btn btn-sm btn-ghost" id="chatClearBtn">🗑 Очистить</button>
+            </div>
+          </div>
+
+          <div class="chat-messages" id="chatMessages"></div>
+
+          <div class="chat-composer">
+            <div class="chips-row" style="margin-top:0;">
+              <button class="chip chip-btn" data-chat-q="Меня убили в городе без причины и без оружия — что нарушено?">Убили без причины</button>
+              <button class="chip chip-btn" data-chat-q="Игрок вышел из игры во время разборок — какой пункт и наказание?">Лив с разборок</button>
+              <button class="chip chip-btn" data-chat-q="Чем отличается DM от DB и FD?">DM vs DB vs FD</button>
+              <button class="chip chip-btn" data-chat-q="Какие права у задержанного по Процессуальному Кодексу?">Права задержанного</button>
+            </div>
+            <div class="chat-input-row">
+              <button class="btn btn-ghost" id="chatVoiceBtn" style="height:44px; width:44px; padding:0;" title="Задать вопрос голосом">🎤</button>
+              <textarea id="chatInput" rows="1" placeholder="Опиши RP-ситуацию или спроси про статью/устав... (Enter — отправить)"></textarea>
+              <button class="btn btn-accent" id="chatSendBtn" style="height:44px; padding:0 18px;">Отправить</button>
+            </div>
+            <div id="chatHint" style="font-size:11.5px; color:var(--text-dim);"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Тесты -->
+      <section class="view" id="view-quiz">
+        <h1 class="page-hero-title">📝 Тесты на знание правил</h1>
+        <p class="page-sub">Вопросы формируются автоматически из актуальной базы законов, уставов и терминологии GSRP.</p>
+
+        <div class="panel" id="quizSetupPanel">
+          <div class="form-grid">
+            <div class="field">
+              <label for="quizCatSelect">Тема теста</label>
+              <select class="select-ctrl" id="quizCatSelect"></select>
+            </div>
+            <div class="field">
+              <label for="quizCountSelect">Количество вопросов</label>
+              <select class="select-ctrl" id="quizCountSelect">
+                <option value="5">5 вопросов</option>
+                <option value="10" selected>10 вопросов</option>
+                <option value="15">15 вопросов</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:16px;">
+            <span id="quizBestLbl" style="color:var(--text-muted); font-size:13px;"></span>
+            <button class="btn btn-accent" id="quizStartBtn">▶ Начать тест</button>
+          </div>
+        </div>
+
+        <div class="panel" id="quizRunPanel" style="display:none;">
+          <div class="progress-track"><div class="progress-fill" id="quizProgress"></div></div>
+          <div style="display:flex; justify-content:space-between; font-size:12.5px; color:var(--text-muted); margin-bottom:10px;">
+            <span id="quizStepLbl">Вопрос 1 / 10</span>
+            <span id="quizScoreLbl">Верно: 0</span>
+          </div>
+          <div id="quizQMeta" style="font-size:12px; color:var(--accent); font-weight:700; margin-bottom:6px;"></div>
+          <div id="quizQText" style="font-size:16px; font-weight:700; line-height:1.45;"></div>
+          <div class="quiz-options" id="quizOptions"></div>
+          <div id="quizExplain" style="margin-top:14px; display:none;"></div>
+          <div style="display:flex; justify-content:space-between; margin-top:16px;">
+            <button class="btn btn-sm btn-ghost" id="quizAbortBtn">← Выбрать другую тему</button>
+            <button class="btn btn-accent" id="quizNextBtn" style="display:none;">Далее →</button>
+          </div>
+        </div>
+
+        <div class="panel" id="quizResultPanel" style="display:none; text-align:center; padding:32px 20px;">
+          <div style="font-size:42px; margin-bottom:8px;" id="quizResEmoji">🏆</div>
+          <h2 style="margin:0 0 6px; font-size:24px;" id="quizResScore"></h2>
+          <div style="color:var(--accent); font-weight:700; margin-bottom:18px;" id="quizResRank"></div>
+          <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+            <button class="btn btn-accent" id="quizRetryBtn">↻ Пройти ещё раз</button>
+            <button class="btn btn-ghost" id="quizHomeBtn">К выбору темы</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Избранное -->
+      <section class="view" id="view-favorites">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+          <h1 class="page-hero-title">⭐ Избранные правила</h1>
+          <button class="btn btn-sm btn-danger" id="favClearBtn">Очистить избранное</button>
+        </div>
+        <div class="rules-list" id="favoritesList"></div>
+      </section>
+
+      <!-- Изменения -->
+      <section class="view" id="view-changelog">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+          <h1 class="page-hero-title">📢 Изменения и релизы</h1>
+          <button class="btn btn-sm btn-ghost" id="changelogRefreshBtn">🔄 Обновить</button>
+        </div>
+        <div id="changelogList"></div>
+      </section>
+
+      <!-- Настройки -->
+      <section class="view" id="view-settings">
+        <h1 class="page-hero-title" style="margin-bottom:18px;">⚙ Настройки портала</h1>
+
+        <div class="panel">
+          <div class="panel-title"><span>👤 Профиль игрока</span></div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="setUserName">Отображаемое имя</label>
+              <input class="text-ctrl" id="setUserName" placeholder="Например: Arnie Fletcher" />
+            </div>
+            <div class="field">
+              <label for="setUserRole">Твоя роль / фракция</label>
+              <select class="select-ctrl" id="setUserRole">
+                <option value="Гражданский">Гражданский</option>
+                <option value="Сотрудник PPD">Сотрудник PPD</option>
+                <option value="Оперативник SWAT">Оперативник SWAT</option>
+                <option value="Боец Гвардии">Боец Гвардии</option>
+                <option value="Медик EMS">Медик EMS</option>
+                <option value="Правительство / Суд">Правительство / Суд</option>
+                <option value="Мафия / Крайм">Мафия / Крайм</option>
+                <option value="Администрация">Администрация</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title"><span>🎨 Цветовая тема</span></div>
+          <div class="theme-grid" id="themePicker">
+            <button class="theme-card active" data-theme-pick="gold">
+              <span class="theme-swatch" style="background:linear-gradient(135deg,#0b1120 50%,#eab308 50%)"></span>
+              GSRP Navy Gold
+            </button>
+            <button class="theme-card" data-theme-pick="cyan">
+              <span class="theme-swatch" style="background:linear-gradient(135deg,#07111a 50%,#38bdf8 50%)"></span>
+              Midnight Cyan
+            </button>
+            <button class="theme-card" data-theme-pick="emerald">
+              <span class="theme-swatch" style="background:linear-gradient(135deg,#081310 50%,#34d399 50%)"></span>
+              Emerald Dark
+            </button>
+            <button class="theme-card" data-theme-pick="light">
+              <span class="theme-swatch" style="background:linear-gradient(135deg,#f2f4f8 50%,#b45309 50%)"></span>
+              Светлая
+            </button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title"><span>🤖 Настройки ИИ (хранятся только в твоём браузере)</span></div>
+          <p style="margin:0 0 12px; color:var(--text-muted); font-size:13px;">
+            По умолчанию работает <strong>Puter.js</strong> (бесплатный ИИ без API-ключей на сайте) и <strong>Встроенный разбор</strong>.
+            Если хочешь использовать свой ключ Gemini / Groq / OpenRouter / DeepSeek / Claude / Grok — введи его ниже.
+            Ключ никуда не отправляется на GitHub и остаётся только в <code>localStorage</code> твоего браузера.
+          </p>
+          <div class="form-grid">
+            <div class="field">
+              <label for="setByokProvider">Провайдер (для режима «Свой API-ключ»)</label>
+              <select class="select-ctrl" id="setByokProvider">
+                <option value="gemini">Google Gemini</option>
+                <option value="groq">Groq (быстрый)</option>
+                <option value="openrouter">OpenRouter (много бесплатных моделей)</option>
+                <option value="deepseek">DeepSeek</option>
+                <option value="grok">Grok (xAI)</option>
+                <option value="openai">OpenAI</option>
+                <option value="mistral">Mistral</option>
+                <option value="custom">Свой OpenAI-совместимый URL</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="setByokModel">Модель</label>
+              <input class="text-ctrl" id="setByokModel" placeholder="Например: gemini-2.5-flash-lite" />
+            </div>
+            <div class="field">
+              <label for="setByokKey">API-ключ (локально в браузере)</label>
+              <input class="text-ctrl" id="setByokKey" type="password" placeholder="Вставь свой API-ключ..." />
+            </div>
+            <div class="field">
+              <label for="setByokUrl">Base URL (для Ollama / Custom)</label>
+              <input class="text-ctrl" id="setByokUrl" placeholder="http://127.0.0.1:11435" />
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:16px;">
+            <button class="btn btn-danger btn-sm" id="resetLocalDataBtn">Сбросить локальные данные</button>
+            <button class="btn btn-accent" id="saveSettingsBtn">✓ Сохранить настройки</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
