@@ -1,0 +1,358 @@
+{
+  "logo": "data/images/gsrp_7594d32ba49c7844.jpg",
+  "pages": {
+    "Genius Sculptor Role Play": [
+      {
+        "src": "data/images/gsrp_66396523f1693441.png",
+        "alt": "",
+        "caption": ""
+      }
+    ],
+    "Банки/Капты/Аирдропы/PVP": [
+      {
+        "src": "data/images/gsrp_80d6c1e69b7d21e4.png",
+        "alt": "",
+        "caption": ""
+      }
+    ],
+    "Закон \"О закрытых и охраняемых территориях\"": [
+      {
+        "src": "data/images/gsrp_b7c9462646a89ff7.png",
+        "alt": "",
+        "caption": ""
+      },
+      {
+        "src": "data/images/gsrp_565c9822cd220f4b.png",
+        "alt": "",
+        "caption": "Полицейский Департамент"
+      },
+      {
+        "src": "data/images/gsrp_88168b8827af0fb1.png",
+        "alt": "",
+        "caption": "База Swat"
+      },
+      {
+        "src": "data/images/gsrp_31f968bd0f1ff08a.png",
+        "alt": "",
+        "caption": "База Национальной Гвардии"
+      }
+    ],
+    "SWAT": [
+      {
+        "src": "data/images/gsrp_ca5ba766253b52f7.png",
+        "alt": "",
+        "caption": ""
+      },
+      {
+        "src": "data/images/gsrp_dae831bcf8188f62.png",
+        "alt": "",
+        "caption": "Комплект №1"
+      },
+      {
+        "src": "data/images/gsrp_d811859d15748c87.png",
+        "alt": "",
+        "caption": "Комплект №1"
+      },
+      {
+        "src": "data/images/gsrp_9070f0c3f9fe1d6d.png",
+        "alt": "",
+        "caption": "Комплект №2"
+      },
+      {
+        "src": "data/images/gsrp_4755ae08f675a40b.png",
+        "alt": "",
+        "caption": "Комплект №2"
+      },
+      {
+        "src": "data/images/gsrp_1fd4c88492a8c27f.png",
+        "alt": "",
+        "caption": "Комплект №3"
+      },
+      {
+        "src": "data/images/gsrp_692430a26c5328c4.png",
+        "alt": "",
+        "caption": "Комплект №3"
+      }
+    ],
+    "Гвардия": [
+      {
+        "src": "data/images/gsrp_c3f0313ce8dc8885.png",
+        "alt": "",
+        "caption": ""
+      },
+      {
+        "src": "data/images/gsrp_ba9d748b37bcc92a.png",
+        "alt": "",
+        "caption": "Комплект №1"
+      },
+      {
+        "src": "data/images/gsrp_d3ddb891401ab058.png",
+        "alt": "",
+        "caption": "Комплект №1"
+      },
+      {
+        "src": "data/images/gsrp_9602a59754a1fee7.png",
+        "alt": "",
+        "caption": "Комплект №1"
+      },
+      {
+        "src": "data/images/gsrp_802bccf580c158bd.png",
+        "alt": "",
+        "caption": "Комплект №1"
+      },
+      {
+        "src": "data/images/gsrp_7b1a5f42a1657ac2.png",
+        "alt": "",
+        "caption": "Комплект №2"
+      },
+      {
+        "src": "data/images/gsrp_a3e64e85d351ab9c.png",
+        "alt": "",
+        "caption": "Комплект №2"
+      },
+      {
+        "src": "data/images/gsrp_c8223bb827c515fe.png",
+        "alt": "",
+        "caption": "Комплект №2"
+      },
+      {
+        "src": "data/images/gsrp_79d6039202b17725.png",
+        "alt": "",
+        "caption": "Комплект №2"
+      },
+      {
+        "src": "data/images/gsrp_f20a5519d1ace888.png",
+        "alt": "",
+        "caption": "Комплект №3"
+      },
+      {
+        "src": "data/images/gsrp_2ffb40dcdedc470a.png",
+        "alt": "",
+        "caption": "Комплект №3"
+      },
+      {
+        "src": "data/images/gsrp_b7a43ed89b19bbc2.png",
+        "alt": "",
+        "caption": "Комплект №3"
+      },
+      {
+        "src": "data/images/gsrp_9be2a8949c965f5d.png",
+        "alt": "",
+        "caption": "Комплект №3"
+      },
+      {
+        "src": "data/images/gsrp_ad94a30ac3a3714a.png",
+        "alt": "",
+        "caption": "Комплект №4"
+      },
+      {
+        "src": "data/images/gsrp_4b38919bbc0f6409.png",
+        "alt": "",
+        "caption": "Комплект №4"
+      },
+      {
+        "src": "data/images/gsrp_6129e7b11df34415.png",
+        "alt": "",
+        "caption": "Комплект №4"
+      },
+      {
+        "src": "data/images/gsrp_60893efdb69ccfe6.png",
+        "alt": "",
+        "caption": "Комплект №4"
+      }
+    ],
+    "Медики": [
+      {
+        "src": "data/images/gsrp_f6900977ec5006fe.png",
+        "alt": "",
+        "caption": ""
+      },
+      {
+        "src": "data/images/gsrp_ef6942908b4d15d3.png",
+        "alt": "",
+        "caption": "Фармацевт"
+      },
+      {
+        "src": "data/images/gsrp_8d96f0b69467ad79.png",
+        "alt": "",
+        "caption": "Интерн"
+      },
+      {
+        "src": "data/images/gsrp_b680582488b01af8.png",
+        "alt": "",
+        "caption": "Лаборант"
+      },
+      {
+        "src": "data/images/gsrp_9468cb59156da6ae.png",
+        "alt": "",
+        "caption": "Фельдшер"
+      },
+      {
+        "src": "data/images/gsrp_b242d3085d764449.png",
+        "alt": "",
+        "caption": "Терапевт"
+      },
+      {
+        "src": "data/images/gsrp_f300cd8fabcd521a.png",
+        "alt": "",
+        "caption": "Диагност"
+      },
+      {
+        "src": "data/images/gsrp_d83951037d80283f.png",
+        "alt": "",
+        "caption": "Хирург"
+      },
+      {
+        "src": "data/images/gsrp_d1bed9c274f25877.png",
+        "alt": "",
+        "caption": "Вирусолог"
+      },
+      {
+        "src": "data/images/gsrp_6b709f6a19a41e17.png",
+        "alt": "",
+        "caption": "Психиатр"
+      },
+      {
+        "src": "data/images/gsrp_5a2006bbe13effeb.png",
+        "alt": "",
+        "caption": "Главврач"
+      }
+    ],
+    "Полиция": [
+      {
+        "src": "data/images/gsrp_69e51140826f5747.png",
+        "alt": "",
+        "caption": ""
+      },
+      {
+        "src": "data/images/gsrp_7623933fd8bfe6ca.png",
+        "alt": "",
+        "caption": "Комплект №1"
+      },
+      {
+        "src": "data/images/gsrp_620b36c9afbe0561.png",
+        "alt": "",
+        "caption": "Комплект №1"
+      },
+      {
+        "src": "data/images/gsrp_2bfd9f41ea1b0ef4.png",
+        "alt": "",
+        "caption": "Комплект №1"
+      },
+      {
+        "src": "data/images/gsrp_1f785f1b6283bfa4.png",
+        "alt": "",
+        "caption": "Комплект №1"
+      },
+      {
+        "src": "data/images/gsrp_5fdf328f40dcb447.png",
+        "alt": "",
+        "caption": "Комплект №2"
+      },
+      {
+        "src": "data/images/gsrp_4891933a66a08a7d.png",
+        "alt": "",
+        "caption": "Комплект №2"
+      },
+      {
+        "src": "data/images/gsrp_0b5e3e1172419492.png",
+        "alt": "",
+        "caption": "Комплект №2"
+      },
+      {
+        "src": "data/images/gsrp_697f2aa94df00aee.png",
+        "alt": "",
+        "caption": "Комплект №2"
+      },
+      {
+        "src": "data/images/gsrp_c5220d531b5e987d.png",
+        "alt": "",
+        "caption": "Комплект №3"
+      },
+      {
+        "src": "data/images/gsrp_68d9fc2ab0c2e209.png",
+        "alt": "",
+        "caption": "Комплект №3"
+      },
+      {
+        "src": "data/images/gsrp_c7a239048d0d80e6.png",
+        "alt": "",
+        "caption": "Комплект №3"
+      },
+      {
+        "src": "data/images/gsrp_119c5bff82e2ac66.png",
+        "alt": "",
+        "caption": "Комплект №3"
+      },
+      {
+        "src": "data/images/gsrp_839e3ca495bd5e80.png",
+        "alt": "",
+        "caption": "Комплект №4"
+      },
+      {
+        "src": "data/images/gsrp_49a59ced985406d8.png",
+        "alt": "",
+        "caption": "Комплект №4"
+      },
+      {
+        "src": "data/images/gsrp_92e37b61d4618961.png",
+        "alt": "",
+        "caption": "Комплект №4"
+      },
+      {
+        "src": "data/images/gsrp_3a0531295e7c7dfe.png",
+        "alt": "",
+        "caption": "Комплект №4"
+      },
+      {
+        "src": "data/images/gsrp_bfd69186780e4565.png",
+        "alt": "",
+        "caption": "Комплект №5"
+      },
+      {
+        "src": "data/images/gsrp_395e6782e099aa67.png",
+        "alt": "",
+        "caption": "Комплект №5"
+      },
+      {
+        "src": "data/images/gsrp_1c865d129d9d498c.png",
+        "alt": "",
+        "caption": "Комплект №5"
+      },
+      {
+        "src": "data/images/gsrp_2efb4938117992ef.png",
+        "alt": "",
+        "caption": "Комплект №5"
+      }
+    ],
+    "Правила Мафии": [
+      {
+        "src": "data/images/gsrp_1fefebdac7869f53.png",
+        "alt": "",
+        "caption": ""
+      }
+    ],
+    "Устав Охраны": [
+      {
+        "src": "data/images/gsrp_8f97fc771a53746e.png",
+        "alt": "",
+        "caption": ""
+      },
+      {
+        "src": "data/images/gsrp_8f8df216a0031b7e.png",
+        "alt": "",
+        "caption": "Предусматривается ношение в мирное время"
+      },
+      {
+        "src": "data/images/gsrp_85f88180acc7f1ca.png",
+        "alt": "",
+        "caption": "Предусматривается ношение в мирное время"
+      },
+      {
+        "src": "data/images/gsrp_5a95772b8d1e914a.png",
+        "alt": "",
+        "caption": "Предусматривается ношение во время красного кода"
+      }
+    ]
+  }
+}
