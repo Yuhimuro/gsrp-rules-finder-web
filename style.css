@@ -816,6 +816,141 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   gap: 14px;
   z-index: 100;
 }
+
+/* Auth Modal & Faction Badges */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 10, 20, 0.78);
+  backdrop-filter: blur(6px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 120;
+}
+.modal-overlay.open { display: flex; animation: fadeIn 0.16s ease; }
+
+.modal-card {
+  width: 100%;
+  max-width: 480px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-top: 2.5px solid var(--accent-line);
+  border-radius: 14px;
+  padding: 22px 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.modal-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+}
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 4px;
+  margin-bottom: 16px;
+}
+.auth-tab {
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.auth-tab.active {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.faction-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.faction-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  background: var(--bg-input);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+.faction-pick:hover { border-color: var(--border-strong); color: var(--text); }
+.faction-pick.active {
+  border-color: var(--fac-color, var(--accent));
+  box-shadow: 0 0 0 1.5px var(--fac-color, var(--accent));
+  background: var(--bg-card-hover);
+  color: var(--text);
+}
+.fac-dot {
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: var(--fac-color, var(--accent));
+  flex-shrink: 0;
+}
+.fac-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+}
+.auth-error {
+  margin-top: 10px;
+  padding: 8px 11px;
+  border-radius: 7px;
+  background: var(--red-soft);
+  color: var(--red-fg);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: none;
+}
+.auth-error.show { display: block; }
+.account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  margin-top: 8px;
+}
+.account-row.current { border-color: var(--accent-line); }
+.nav-group.faction-nav .nav-group-hdr { color: var(--fac-color, var(--accent)); }
+.nav-group.faction-nav .nav-item.active { box-shadow: inset 3px 0 0 var(--fac-color, var(--accent)); }
+@media (max-width: 480px) {
+  .faction-grid { grid-template-columns: 1fr; }
+}
 .spinner {
   width: 34px; height: 34px;
   border: 3px solid var(--border-strong);
