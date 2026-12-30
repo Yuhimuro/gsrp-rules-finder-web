@@ -526,8 +526,25 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   padding: 8px 12px;
   font-size: 13px;
   outline: none;
+  transition: opacity 0.14s, border-color 0.14s;
 }
 .select-ctrl:focus, .text-ctrl:focus { border-color: var(--accent); }
+.select-ctrl:disabled, .text-ctrl:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  background: rgba(15, 23, 42, 0.38);
+  border-style: dashed;
+  color: var(--text-dim);
+}
+.field.is-disabled label {
+  opacity: 0.5;
+  color: var(--text-dim);
+}
+.field.is-disabled .field-lock-hint {
+  color: var(--text-dim);
+  font-size: 11px;
+  margin-top: 2px;
+}
 
 .chips-row {
   display: flex;
