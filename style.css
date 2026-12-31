@@ -830,6 +830,25 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   flex-wrap: wrap;
   gap: 6px;
 }
+.dlg-results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+.dlg-results-list .rule-card {
+  background: var(--bg-card);
+  padding: 11px 14px;
+}
+.msg-ai.msg-search {
+  max-width: 96%;
+  width: 100%;
+}
+.msg-time {
+  font-weight: 400;
+  color: var(--text-dim);
+  margin-left: 6px;
+}
 .chat-composer {
   padding: 12px 14px;
   border-top: 1px solid var(--border);
