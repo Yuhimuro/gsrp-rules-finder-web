@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261231_15" />
+  <link rel="stylesheet" href="style.css?v=20261231_16" />
 </head>
 <body data-theme="slate" data-btn-style="solid" data-radius="medium" data-density="normal" data-surface="default">
   <div id="loader" class="loader-overlay">
@@ -71,17 +71,15 @@
       <!-- Главная -->
       <section class="view active" id="view-home">
         <h1 class="page-hero-title" id="homeGreeting">Добро пожаловать, Гость</h1>
-        <p class="page-sub">Твоя роль: <strong id="homeRole">Гражданский</strong> <span id="homeAuthHint"></span> • Единый справочник правил, законов, карт и тестов</p>
+        <p class="page-sub" id="homeSubLine">Твоя роль: <strong id="homeRole">Гражданский</strong> <span id="homeAuthHint"></span> <span id="homeMetaInline" class="home-meta-inline"></span></p>
 
-        <!-- Основная сетка: Сервер + Создатель портала -->
         <div class="home-hub-grid">
           <div class="panel home-server-card">
             <div class="home-card-kicker-row">
               <span class="home-kicker">Сервер Unturned</span>
-              <span class="home-ver-pill">BETA v1.9.02</span>
+              <span class="home-subtle-meta">BETA v1.9.02 · вайп 26.12.2026</span>
             </div>
             <h2 class="home-card-title">Genius Sculptor RolePlay</h2>
-            <p class="home-card-desc">Островной штат <strong>PEIL</strong> — ролевой проект с фракциями, законодательной базой, судом, каптами и живой экономикой.</p>
 
             <div class="server-copy-grid">
               <button class="copy-chip" type="button" data-copy-val="193.189.87.67:27015" title="Скопировать IP и порт">
@@ -95,74 +93,42 @@
                 <span class="copy-chip-act">Копировать</span>
               </button>
             </div>
-            <div class="server-meta-line">Последний вайп: <strong>26 декабря 2026г.</strong></div>
 
             <div class="home-links-row">
-              <a class="btn btn-sm btn-accent" href="https://discord.gg/4ksWD8KSr7" target="_blank" rel="noopener">Discord сервера</a>
+              <a class="btn btn-sm btn-accent" href="https://discord.gg/4ksWD8KSr7" target="_blank" rel="noopener">Discord</a>
               <a class="btn btn-sm btn-ghost" href="https://vk.com/gobrp" target="_blank" rel="noopener">ВКонтакте</a>
-              <a class="btn btn-sm btn-ghost" href="https://gsliferp.com" target="_blank" rel="noopener">Донат-магазин</a>
+              <a class="btn btn-sm btn-ghost" href="https://gsliferp.com" target="_blank" rel="noopener">Донат</a>
               <a class="btn btn-sm btn-ghost" href="https://forms.gle/L6DfxXBp8xXEk5dZ9" target="_blank" rel="noopener">Заявка на лидера</a>
               <a class="btn btn-sm btn-ghost" href="https://sites.google.com/view/genius-sculptor-roleplay" target="_blank" rel="noopener">Оригинал правил</a>
+            </div>
+
+            <div class="home-footnote">
+              Штат PEIL · Стратфорд · 184,99 км² · 2 442 чел. · RU/UA · 4 острова ·
+              <button class="home-inline-link" type="button" id="homeOpenServerLoreBtn">Подробнее →</button>
             </div>
           </div>
 
           <div class="panel home-creator-card">
             <div class="home-card-kicker-row">
-              <span class="home-kicker">Создатель портала</span>
-              <span class="home-ver-pill neutral">GSRP Codex</span>
+              <span class="home-kicker">Создатель</span>
+              <span class="home-subtle-meta">GSRP Codex</span>
             </div>
             <div class="creator-head">
               <div class="creator-avatar" aria-hidden="true">AR</div>
               <div>
                 <div class="creator-name">Arkadiy Remnant</div>
-                <div class="creator-role">Автор сайта GSRP Codex и приложения для ПК</div>
+                <div class="creator-role">Сайт и приложение для ПК</div>
               </div>
             </div>
-            <p class="home-card-desc">
-              Сделано для игроков и сотрудников фракций: быстрый поиск по законам и RP-ситуациям, карты границ зон, тесты и синхронизация с десктопным приложением.
-            </p>
             <div class="home-links-row">
-              <a class="btn btn-sm btn-ghost" href="https://github.com/Yuhimuro" target="_blank" rel="noopener">GitHub автора</a>
+              <a class="btn btn-sm btn-ghost" href="https://github.com/Yuhimuro" target="_blank" rel="noopener">GitHub</a>
               <a class="btn btn-sm btn-ghost" href="https://github.com/Yuhimuro/gsrp-rules-finder-updates/releases/latest" target="_blank" rel="noopener">Скачать .exe v1.0.2</a>
               <button class="btn btn-sm btn-ghost" type="button" id="homeReportBugBtn">Сообщить о баге</button>
-              <button class="btn btn-sm btn-ghost" type="button" id="homeProfileActionBtn">Профиль и фракция</button>
+              <button class="btn btn-sm btn-ghost" type="button" id="homeProfileActionBtn">Профиль</button>
             </div>
+            <div class="home-footnote">ИИ-чат, Ollama и оверлей — в приложении для ПК.</div>
           </div>
         </div>
-
-        <!-- Инструменты (без дублирования законов из левого меню) -->
-        <div class="home-tools-grid" id="homeToolsGrid">
-          <button class="quick-card" type="button" data-go="search">
-            <div class="quick-card-head"><span>→</span><span>Умный поиск</span></div>
-            <div class="quick-card-desc">Ищет по ситуациям, аббревиатурам (ук, ак, пк, дк), сленгу (дм, рдм, ливрп), опечаткам и голосом.</div>
-          </button>
-          <button class="quick-card" type="button" data-go="quiz">
-            <div class="quick-card-head"><span>→</span><span>Тесты по правилам</span></div>
-            <div class="quick-card-desc">60 RP-кейсов и 2 800+ вопросов без спойлеров — режимы от 5 до 200 вопросов подряд.</div>
-          </button>
-          <a class="quick-card" href="https://github.com/Yuhimuro/gsrp-rules-finder-updates/releases/latest" target="_blank" rel="noopener" style="text-decoration:none;">
-            <div class="quick-card-head"><span>→</span><span>Приложение для ПК</span></div>
-            <div class="quick-card-desc">ИИ-чат, локальная Ollama, оверлей поверх Unturned и голосовой захват из Discord.</div>
-          </a>
-        </div>
-
-        <!-- Паспорт штата PEIL -->
-        <div class="panel home-lore-card">
-          <div class="panel-title">
-            <span>О штате PEIL</span>
-            <button class="btn btn-sm btn-ghost" type="button" id="homeOpenServerLoreBtn">Полная справка →</button>
-          </div>
-          <div class="peil-facts-grid">
-            <div class="peil-fact"><span class="peil-fact-lbl">Столица</span><span class="peil-fact-val">Стратфорд</span></div>
-            <div class="peil-fact"><span class="peil-fact-lbl">Площадь</span><span class="peil-fact-val">184,99 км²</span></div>
-            <div class="peil-fact"><span class="peil-fact-lbl">Население</span><span class="peil-fact-val">2 442 чел.</span></div>
-            <div class="peil-fact"><span class="peil-fact-lbl">Языки</span><span class="peil-fact-val">Русский и украинский</span></div>
-            <div class="peil-fact"><span class="peil-fact-lbl">Расположение</span><span class="peil-fact-val">Юго-восток оз. Гурон</span></div>
-            <div class="peil-fact"><span class="peil-fact-lbl">Острова</span><span class="peil-fact-val">Центральный, Северный, Западный, Северо-Восточный</span></div>
-          </div>
-        </div>
-
-        <div class="stats-row" id="homeStats"></div>
 
         <div class="panel" id="homeChangelogCard">
           <div class="panel-title">
@@ -986,7 +952,7 @@
 
   <div class="toast" id="toast"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase_config.js?v=20261231_15"></script>
-  <script src="app.js?v=20261231_15"></script>
+  <script src="supabase_config.js?v=20261231_16"></script>
+  <script src="app.js?v=20261231_16"></script>
 </body>
 </html>
