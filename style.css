@@ -944,6 +944,16 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 }
 .toast.show { opacity: 1; transform: translateY(0); }
 
+.desktop-ai-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-left: 3px solid var(--accent-line);
+  background: linear-gradient(90deg, rgba(234, 179, 8, 0.08), var(--bg-card));
+}
+
 .empty-state {
   text-align: center;
   padding: 40px 20px;
