@@ -151,6 +151,8 @@
     favorites: [],
     quizBest: {},
     quizSeenIds: [],
+    searchLayout: "classic",
+    searchHistory: [],
   };
 
   const EN_CHARS = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
@@ -302,6 +304,8 @@
           favorites: state.favorites,
           quizBest: state.quizBest,
           quizSeenIds: state.quizSeenIds || [],
+          searchLayout: state.searchLayout || "classic",
+          searchHistory: (state.searchHistory || []).slice(-30),
         };
         saveAccounts();
       } else {
@@ -1263,6 +1267,123 @@
     bindRuleCardActions(list);
   }
 
+  // Dialog Search Mode (chat-style window with persistent history)
+  function applySearchLayout(layout) {
+    const mode = layout === "dialog" ? "dialog" : "classic";
+    state.searchLayout = mode;
+    saveState();
+    $("layoutClassicBtn").classList.toggle("active", mode === "classic");
+    $("layoutDialogBtn").classList.toggle("active", mode === "dialog");
+    $("searchClassicWrap").style.display = mode === "classic" ? "block" : "none";
+    $("searchDialogWrap").style.display = mode === "dialog" ? "block" : "none";
+    if (mode === "dialog") {
+      renderDialogHistory();
+      setTimeout(() => $("dlgInput")?.focus(), 40);
+    }
+  }
+
+  function formatTimeShort(ts) {
+    try {
+      const d = ts ? new Date(ts) : new Date();
+      return d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function renderDialogEmpty() {
+    $("dlgMessages").innerHTML = `<div class="msg msg-ai">
+      <div class="msg-hdr">🔍 Умный поиск GSRP Codex</div>
+Опиши любую RP-ситуацию или напиши номер статьи / аббревиатуру (например: <strong>ук 6.2</strong>, <strong>дм</strong>, <strong>лив с разборок</strong>).
+Все запросы и найденные пункты сохраняются в истории диалога — можно быстро вернуться к любому прошлому поиску или переключиться на <strong>📋 Классический</strong> вид.</div>`;
+  }
+
+  function buildDialogResultBubble(entry) {
+    const res = searchRules(entry.q, { category: entry.cat || "Все", mode: entry.mode || "context", limit: 30 });
+    const chips = [];
+    if (res.usedLayoutSwap) chips.push(`<span class="chip chip-accent">⌨ Исправлена раскладка</span>`);
+    if (res.matchedSlang.length) chips.push(`<span class="chip chip-blue">💬 Сленг: ${esc(res.matchedSlang.join(", "))}</span>`);
+    if (res.activatedConcepts.length) chips.push(`<span class="chip chip-blue">🧠 Контекст: ${esc(res.activatedConcepts.join(", "))}</span>`);
+    if (res.contextLabels.length) chips.push(`<span class="chip chip-accent">📌 ${esc(res.contextLabels[0])}</span>`);
+
+    const limitShown = entry.showAll ? res.hits.length : Math.min(5, res.hits.length);
+    const cardsHtml = res.hits.length
+      ? `<div class="dlg-results-list">${res.hits.slice(0, limitShown).map((h) => renderRuleCard(h.rule, { hlTerms: h.hlTerms, reason: h.reason })).join("")}</div>`
+      : `<div style="color:var(--text-muted); margin-top:6px;">По этому запросу ничего не найдено. Попробуй включить <strong>Контекстный</strong> режим или упростить формулировку.</div>`;
+
+    const moreBtn = res.hits.length > limitShown
+      ? `<button class="btn btn-sm btn-ghost" style="margin-top:8px;" data-dlg-more="${esc(entry.id)}">Показать все результаты (${res.hits.length})</button>`
+      : "";
+
+    return `<div class="msg msg-user">
+        <div class="msg-hdr">👤 ${esc(state.userName)} <span class="msg-time">${esc(formatTimeShort(entry.ts))} • ${entry.mode === "strict" ? "Строгий" : "Контекстный"}${entry.cat && entry.cat !== "Все" ? " • " + esc(entry.cat) : ""}</span></div>
+        <div>${esc(entry.q)}</div>
+      </div>
+      <div class="msg msg-ai msg-search">
+        <div class="msg-hdr" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span>🔍 Найдено: <strong>${res.hits.length}</strong></span>
+          <button class="btn btn-sm btn-ghost" style="padding:2px 8px; font-size:11px;" data-dlg-classic="${esc(entry.q)}">Открыть в классическом</button>
+        </div>
+        ${chips.length ? `<div class="chips-row" style="margin:6px 0 4px;">${chips.join("")}</div>` : ""}
+        ${cardsHtml}
+        ${moreBtn}
+      </div>`;
+  }
+
+  function renderDialogHistory() {
+    const hist = Array.isArray(state.searchHistory) ? state.searchHistory : [];
+    const box = $("dlgMessages");
+    $("dlgHistoryCount").textContent = hist.length ? `Запросов в истории: ${hist.length}` : "";
+    if (!hist.length) {
+      renderDialogEmpty();
+      return;
+    }
+    box.innerHTML = hist.map((entry) => buildDialogResultBubble(entry)).join("");
+    bindRuleCardActions(box);
+    box.querySelectorAll("[data-dlg-more]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const item = hist.find((h) => h.id === btn.dataset.dlgMore);
+        if (item) {
+          item.showAll = true;
+          renderDialogHistory();
+        }
+      });
+    });
+    box.querySelectorAll("[data-dlg-classic]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const q = btn.dataset.dlgClassic;
+        $("searchInput").value = q;
+        $("topSearchInput").value = q;
+        applySearchLayout("classic");
+        runSearchUI(q);
+      });
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function submitDialogSearch(rawQ) {
+    const q = String(rawQ || "").trim();
+    if (!q) return;
+    if (!Array.isArray(state.searchHistory)) state.searchHistory = [];
+    const cat = $("dlgCatSelect").value || "Все";
+    state.searchHistory.push({
+      id: `sh_${Date.now()}_${Math.random().toString(16).slice(2, 6)}`,
+      q,
+      mode: searchMode,
+      cat,
+      ts: Date.now(),
+      showAll: false,
+    });
+    if (state.searchHistory.length > 30) {
+      state.searchHistory = state.searchHistory.slice(-30);
+    }
+    saveState();
+    $("dlgInput").value = "";
+    $("searchInput").value = q;
+    $("topSearchInput").value = q;
+    renderDialogHistory();
+  }
+
   // Favorites View
   function renderFavorites() {
     const host = $("favoritesList");
@@ -2170,9 +2291,10 @@
 
   // Populate Category Select
   function populateSearchCats() {
-    const sel = $("searchCatSelect");
-    sel.innerHTML = `<option value="Все">Все разделы</option>` +
+    const opts = `<option value="Все">Все разделы</option>` +
       CAT_ORDER.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+    $("searchCatSelect").innerHTML = opts;
+    if ($("dlgCatSelect")) $("dlgCatSelect").innerHTML = opts;
   }
 
   // Bind UI Events
@@ -2311,6 +2433,7 @@
     // Global header search
     let topTimer = null;
     $("topSearchInput").addEventListener("input", (e) => {
+      if (state.searchLayout === "dialog") return;
       const val = e.target.value;
       clearTimeout(topTimer);
       topTimer = setTimeout(() => {
@@ -2321,9 +2444,14 @@
     });
     $("topSearchInput").addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
-        $("searchInput").value = e.target.value;
+        const val = e.target.value.trim();
         showView("search");
-        runSearchUI(e.target.value);
+        if (state.searchLayout === "dialog") {
+          submitDialogSearch(val);
+        } else {
+          $("searchInput").value = e.target.value;
+          runSearchUI(e.target.value);
+        }
       }
     });
 
@@ -2356,6 +2484,34 @@
       toast(`Тема: ${next === "gold" ? "GSRP Navy Gold" : next}`);
     });
 
+    // Search layout toggle (Classic / Dialog with history)
+    $("layoutClassicBtn").addEventListener("click", () => applySearchLayout("classic"));
+    $("layoutDialogBtn").addEventListener("click", () => applySearchLayout("dialog"));
+
+    // Dialog search controls
+    $("dlgSendBtn").addEventListener("click", () => submitDialogSearch($("dlgInput").value));
+    $("dlgInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        submitDialogSearch($("dlgInput").value);
+      }
+    });
+    $("dlgClearHistoryBtn").addEventListener("click", () => {
+      state.searchHistory = [];
+      saveState();
+      renderDialogHistory();
+      toast("История поиска очищена");
+    });
+    document.querySelectorAll("[data-dlg-sample]").forEach((btn) => {
+      btn.addEventListener("click", () => submitDialogSearch(btn.dataset.dlgSample));
+    });
+    $("dlgVoiceBtn").addEventListener("click", (e) => {
+      startVoice((t) => submitDialogSearch(t), e.currentTarget);
+    });
+    $("dlgCatSelect").addEventListener("change", (e) => {
+      $("searchCatSelect").value = e.target.value;
+    });
+
     // Search view controls
     let sTimer = null;
     $("searchInput").addEventListener("input", (e) => {
@@ -2369,11 +2525,14 @@
       runSearchUI("");
       $("searchInput").focus();
     });
-    $("searchCatSelect").addEventListener("change", () => runSearchUI($("searchInput").value));
+    $("searchCatSelect").addEventListener("change", (e) => {
+      $("dlgCatSelect").value = e.target.value;
+      runSearchUI($("searchInput").value);
+    });
     document.querySelectorAll("[data-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         searchMode = btn.dataset.mode;
-        document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === searchMode));
         runSearchUI($("searchInput").value);
       });
     });
@@ -2390,9 +2549,13 @@
     $("topVoiceBtn").addEventListener("click", (e) => {
       startVoice((t) => {
         $("topSearchInput").value = t;
-        $("searchInput").value = t;
         showView("search");
-        runSearchUI(t);
+        if (state.searchLayout === "dialog") {
+          submitDialogSearch(t);
+        } else {
+          $("searchInput").value = t;
+          runSearchUI(t);
+        }
       }, e.currentTarget);
     });
     $("searchVoiceBtn").addEventListener("click", (e) => {
@@ -2490,6 +2653,7 @@
       bindEvents();
       await fetchChangelog();
       renderHome();
+      applySearchLayout(state.searchLayout || "classic");
       runSearchUI("");
     } catch (err) {
       $("loader").innerHTML = `<div style="color:#fca5a5; text-align:center; padding:24px;">
