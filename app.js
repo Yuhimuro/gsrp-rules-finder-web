@@ -2042,7 +2042,7 @@
       meta: "RP-ситуация • Терминология",
       question: "Игрок стоит на точке появления и убивает людей сразу в момент их возрождения. Что это и какое наказание?",
       answer: "SK (Spawn Kill) — бан от 7 суток",
-      wrong: ["DM — бан от 1 дня", "DB — от 1 варна", "RK — предупреждение"],
+      wrong: ["DM (Death Match) — бан от 1 дня", "DB (Drive By) — от 1 варна", "RK (Revenge Killing) — от 1 варна"],
       explain: "Убийство игрока при его возрождении — SK (Spawn Kill), наказание: бан от 7 суток.",
       doc: "Общая терминология",
     },
@@ -2101,7 +2101,7 @@
       topic: "Общие правила",
       meta: "RP-ситуация • Микрофон",
       question: "Игрок включает в голосовой чат громкую музыку и неприятные звуки через саундпад. Это разрешено?",
-      answer: "Запрещено (нарушение п. 1.11)",
+      answer: "Запрещено",
       wrong: ["Разрешено в красных зонах", "Разрешено, если это РП-радио", "Разрешено только лидерам"],
       explain: "П. 1.11 разрешает использовать микрофон только для общения; неприятные звуки запрещены.",
       doc: "Общие правила",
@@ -2111,7 +2111,7 @@
       topic: "Общие правила",
       meta: "RP-ситуация • Фракционные вещи",
       question: "Гражданский подобрал и носит с собой форму/экипировку, принадлежащую государственной фракции. Можно ли это?",
-      answer: "Запрещено (п. 1.07)",
+      answer: "Запрещено",
       wrong: ["Разрешено, если купил у игрока", "Разрешено вне зелёной зоны", "Разрешено до первого предупреждения"],
       explain: "П. 1.07 Общих правил запрещает иметь вещи фракционных игроков.",
       doc: "Общие правила",
@@ -2131,7 +2131,7 @@
       topic: "Общие правила",
       meta: "RP-ситуация • Обман",
       question: "Игрок обманул новичка на квесте с монетами и присвоил деньги. Разрешено ли это как «РП-мошенничество»?",
-      answer: "Запрещено (п. 1.12)",
+      answer: "Запрещено",
       wrong: ["Разрешено, если в маске", "Разрешено ночью", "Разрешено в рамках мафии"],
       explain: "П. 1.12 Общих правил прямо запрещает обманывать новичков (например, на квестах с монетами).",
       doc: "Общие правила",
@@ -2161,7 +2161,7 @@
       topic: "Общие правила",
       meta: "RP-ситуация • Внешность",
       question: "Игрок создал персонажа с кислотно-зелёной кожей. Нарушает ли это Общие правила?",
-      answer: "Да, нарушает п. 1.01 (кожа должна быть естественного цвета)",
+      answer: "Да — кожа должна быть естественного цвета",
       wrong: ["Нет, это свободный RP-образ", "Только в государственных фракциях", "Только во время красного кода"],
       explain: "П. 1.01 Общих правил требует, чтобы кожа персонажа была естественного цвета.",
       doc: "Общие правила",
@@ -2456,11 +2456,23 @@
       }
     }
 
-    // Mix scenarios + dynamic questions, putting unseen IDs first!
-    const allCandidates = [...scenarioMatches, ...dynamicPool];
-    const freshCands = shuffle(allCandidates.filter((q) => !seenSet.has(q.qid)));
-    const oldCands = shuffle(allCandidates.filter((q) => seenSet.has(q.qid)));
-    const combined = [...freshCands, ...oldCands];
+    // Mix scenarios (~40%) and dynamic questions (~60%) evenly, prioritizing unseen IDs!
+    let combined;
+    if (cat === "RP-ситуации (кейсы)") {
+      combined = [...shuffle(scenarioMatches.filter((q) => !seenSet.has(q.qid))), ...shuffle(scenarioMatches.filter((q) => seenSet.has(q.qid)))];
+    } else if (scenarioMatches.length && dynamicPool.length) {
+      const freshSc = shuffle(scenarioMatches.filter((q) => !seenSet.has(q.qid)));
+      const oldSc = shuffle(scenarioMatches.filter((q) => seenSet.has(q.qid)));
+      const freshDyn = shuffle(dynamicPool.filter((q) => !seenSet.has(q.qid)));
+      const oldDyn = shuffle(dynamicPool.filter((q) => seenSet.has(q.qid)));
+      const scTarget = Math.max(1, Math.round(count * 0.4));
+      const scPick = [...freshSc, ...oldSc].slice(0, scTarget);
+      const dynPick = [...freshDyn, ...oldDyn].slice(0, Math.max(0, count - scPick.length));
+      combined = [...shuffle([...scPick, ...dynPick]), ...freshDyn, ...oldDyn, ...freshSc, ...oldSc];
+    } else {
+      const allCandidates = [...scenarioMatches, ...dynamicPool];
+      combined = [...shuffle(allCandidates.filter((q) => !seenSet.has(q.qid))), ...shuffle(allCandidates.filter((q) => seenSet.has(q.qid)))];
+    }
 
     // Deduplicate by prompt text
     const finalQs = [];
