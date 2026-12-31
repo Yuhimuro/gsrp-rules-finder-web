@@ -23,7 +23,7 @@
       homeCards: [
         { ic: "📜", title: "Общие правила", desc: "Базовые правила сервера и наказания.", doc: "Общие правила" },
         { ic: "⚖", title: "Уголовный Кодекс", desc: "Статьи, преступления и сроки наказаний.", doc: "Уголовный Кодекс" },
-        { ic: "🤖", title: "ИИ-помощник (Бесплатно)", desc: "Задай ситуацию — ИИ найдёт статьи и даст вердикт.", view: "chat" },
+        { ic: "🖥", title: "ИИ-чат (только в приложении)", desc: "Доступен в десктопной версии GSRP для ПК.", action: "desktop" },
         { ic: "📝", title: "Тесты", desc: "Проверь знание уставов, УК и RP-терминов.", view: "quiz" },
         { ic: "🔍", title: "Умный поиск", desc: "Аббревиатуры (ук, ак, пк), сленг (дм, рдм) и голос.", view: "search" },
         { ic: "🛡", title: "Привязать фракцию", desc: "Войди или зарегистрируйся, чтобы открыть раздел своей фракции.", action: "auth" },
@@ -43,7 +43,7 @@
         { ic: "⚖", title: "Процессуальный Кодекс", desc: "Задержание, обыск, права и порядок ареста.", doc: "Процессуальный Кодекс" },
         { ic: "📕", title: "Уголовный Кодекс", desc: "Статьи и сроки лишения свободы.", doc: "Уголовный Кодекс" },
         { ic: "📝", title: "Тесты PPD", desc: "Проверь знание устава, ПК и УК.", view: "quiz" },
-        { ic: "🤖", title: "ИИ-помощник", desc: "Быстрый разбор RP-ситуации по законам.", view: "chat" },
+        { ic: "🔍", title: "Умный поиск", desc: "Аббревиатуры (ук, пк, дк), сленг и голос.", view: "search" },
       ],
     },
     {
@@ -60,7 +60,7 @@
         { ic: "⚔", title: "Рейды / Обыски", desc: "Регламент штурмов и обысков.", doc: "Рейды/обыски" },
         { ic: "⚖", title: "Уголовный Кодекс", desc: "Квалификация преступлений и сроки.", doc: "Уголовный Кодекс" },
         { ic: "📝", title: "Тесты", desc: "Проверка знаний устава и кодексов.", view: "quiz" },
-        { ic: "🤖", title: "ИИ-помощник", desc: "Разбор сложных ситуаций за секунду.", view: "chat" },
+        { ic: "🔍", title: "Умный поиск", desc: "Мгновенный поиск по правилам и ситуациям.", view: "search" },
       ],
     },
     {
@@ -77,7 +77,7 @@
         { ic: "🚛", title: "Конвоирование поставок", desc: "Сопровождение и защита колонны.", doc: "Конвоирование поставок" },
         { ic: "🚫", title: "Закрытые территории", desc: "Закон о пропускном режиме и ЗОТ.", doc: "Закон \"О закрытых и охраняемых территориях\"" },
         { ic: "📝", title: "Тесты", desc: "Проверь знание устава и правил.", view: "quiz" },
-        { ic: "🤖", title: "ИИ-помощник", desc: "Быстрый разбор спорной ситуации.", view: "chat" },
+        { ic: "🔍", title: "Умный поиск", desc: "Поиск по уставу, ЗОТ и ситуациям.", view: "search" },
       ],
     },
     {
@@ -94,7 +94,7 @@
         { ic: "📜", title: "Этический кодекс", desc: "Общение, субординация и дресс-код.", doc: "Этический кодекс" },
         { ic: "📖", title: "Общие правила", desc: "Базовые правила сервера.", doc: "Общие правила" },
         { ic: "📝", title: "Тесты", desc: "Проверка знаний устава.", view: "quiz" },
-        { ic: "🤖", title: "ИИ-помощник", desc: "Разбор ситуации по базе правил.", view: "chat" },
+        { ic: "🔍", title: "Умный поиск", desc: "Поиск по уставу, кодексам и ситуациям.", view: "search" },
       ],
     },
     {
@@ -120,7 +120,7 @@
         { ic: "⚖", title: "Судебная система", desc: "Порядок рассмотрения дел и исков.", doc: "Закон \"О работе судебной системы\"" },
         { ic: "📑", title: "Система ордеров", desc: "Законные основания и выдача ордеров.", doc: "Закон \"О системе ордеров\"" },
         { ic: "📝", title: "Тесты", desc: "Проверь знание законодательства.", view: "quiz" },
-        { ic: "🤖", title: "ИИ-помощник", desc: "Юридический разбор ситуации по базе.", view: "chat" },
+        { ic: "🔍", title: "Умный поиск", desc: "Поиск по законам, ордерам и ситуациям.", view: "search" },
       ],
     },
     {
@@ -137,7 +137,7 @@
         { ic: "⚔", title: "Рейды / Обыски", desc: "Правила защиты и нападения при рейдах.", doc: "Рейды/обыски" },
         { ic: "📜", title: "Общие правила", desc: "Базовые ограничения и наказания.", doc: "Общие правила" },
         { ic: "📝", title: "Тесты", desc: "Проверь знание правил крайма.", view: "quiz" },
-        { ic: "🤖", title: "ИИ-помощник", desc: "Проверь ситуацию на нарушение правил.", view: "chat" },
+        { ic: "🔍", title: "Умный поиск", desc: "Быстрый поиск по правилам и терминам.", view: "search" },
       ],
     },
   ];
@@ -149,135 +149,9 @@
     rank: "",
     theme: "gold",
     favorites: [],
-    chatProvider: "puter",
-    chatModel: "gpt-4o-mini",
-    byokProvider: "gemini",
-    byokModel: "gemini-3.5-flash-lite",
-    byokKey: "",
-    byokUrl: "http://127.0.0.1:11435",
-    providerConfigs: {},
     quizBest: {},
     quizSeenIds: [],
   };
-
-  let PUTER_MODELS = [
-    ["gpt-4o-mini", "GPT-4o mini (быстрый)"],
-    ["gpt-5.5", "GPT-5.5 (OpenAI)"],
-    ["gpt-4o", "GPT-4o"],
-    ["gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite"],
-    ["gemini-3.8-flash", "Gemini 3.8 Flash"],
-    ["gemini-2.0-flash", "Gemini 2.0 Flash"],
-    ["claude-sonnet-4-5", "Claude Sonnet 4.5"],
-    ["claude-opus-4-8", "Claude Opus 4.8"],
-    ["deepseek-chat", "DeepSeek Chat"],
-    ["deepseek-reasoner", "DeepSeek Reasoner"],
-    ["grok-3-mini", "Grok 3 Mini"],
-  ];
-  let puterLiveLoaded = false;
-
-  const OLLAMA_MODELS = [
-    "qwen2.5:1.5b", "qwen2.5:3b", "qwen2.5:7b",
-    "qwen3:1.7b", "qwen3:4b", "qwen3:8b",
-    "gemma3:1b", "gemma3:4b", "llama3.2:1b", "llama3.2:3b",
-    "deepseek-r1:1.5b", "deepseek-r1:7b", "mistral:7b", "phi4-mini",
-  ];
-
-  const BYOK_ENDPOINTS = {
-    gemini: {
-      label: "Google Gemini",
-      defaultModel: "gemini-3.5-flash-lite",
-      models: [
-        "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.8-flash",
-        "gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash",
-        "gemini-3.1-pro-preview", "gemini-4-hydrogen", "gemini-4-argon", "gemini-4-carbon",
-      ],
-    },
-    openrouter: {
-      label: "OpenRouter",
-      url: "https://openrouter.ai/api/v1/chat/completions",
-      defaultModel: "openrouter/free",
-      models: [
-        "openrouter/free",
-        "google/gemini-2.0-flash-exp:free",
-        "meta-llama/llama-3.3-70b-instruct:free",
-        "deepseek/deepseek-chat-v3-0324:free",
-        "anthropic/claude-sonnet-5-5",
-        "x-ai/grok-4.7",
-        "openai/gpt-4o-mini",
-      ],
-    },
-    groq: {
-      label: "Groq",
-      url: "https://api.groq.com/openai/v1/chat/completions",
-      defaultModel: "llama-3.3-70b-versatile",
-      models: [
-        "llama-3.3-70b-versatile", "llama-3.1-8b-instant",
-        "gpt-oss-20b", "gpt-oss-120b",
-        "qwen/qwen3-32b", "qwen/qwen3.8-27b", "mixtral-8x7b-32768",
-      ],
-    },
-    grok: {
-      label: "xAI Grok",
-      url: "https://api.x.ai/v1/chat/completions",
-      defaultModel: "grok-4.7",
-      models: [
-        "grok-4.7", "grok-4.6", "grok-4.5", "grok-4.3", "grok-4.20",
-        "grok-3", "grok-3-mini", "grok-3-fast", "grok-2-latest",
-      ],
-    },
-    claude: {
-      label: "Anthropic Claude",
-      url: "https://api.anthropic.com/v1/messages",
-      defaultModel: "claude-sonnet-5-5",
-      models: [
-        "claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5",
-        "claude-sonnet-4-5", "claude-haiku-4-5", "claude-opus-4-5",
-        "claude-3-7-sonnet-latest", "claude-3-5-sonnet-latest", "claude-3-5-haiku-latest",
-      ],
-    },
-    openai: {
-      label: "OpenAI / ChatGPT",
-      url: "https://api.openai.com/v1/chat/completions",
-      defaultModel: "gpt-4o-mini",
-      models: [
-        "gpt-4o-mini", "gpt-4o", "gpt-4.1-nano", "gpt-4.1-mini", "gpt-4.1",
-        "o4-mini", "o3-mini", "gpt-6-luna", "gpt-6.1-terra", "gpt-6.1-sol",
-        "gpt-6.2-sol", "gpt-6.3-astra",
-      ],
-    },
-    deepseek: {
-      label: "DeepSeek",
-      url: "https://api.deepseek.com/chat/completions",
-      defaultModel: "deepseek-chat",
-      models: ["deepseek-chat", "deepseek-reasoner", "deepseek-flash", "deepseek-v4-pro"],
-    },
-    mistral: {
-      label: "Mistral AI",
-      url: "https://api.mistral.ai/v1/chat/completions",
-      defaultModel: "mistral-small-latest",
-      models: ["mistral-small-latest", "mistral-medium-latest", "mistral-large-latest", "codestral-latest"],
-    },
-    custom: {
-      label: "Свой API",
-      url: "",
-      defaultModel: "gpt-4o-mini",
-      models: ["gpt-4o-mini"],
-    },
-  };
-
-  const WEB_AI_CATALOG = [
-    { id: "puter", mode: "puter", name: "Puter.js (500+ моделей)", badge: "Без ключа", badgeCls: "ai-badge-free", desc: "GPT, Claude, Gemini, DeepSeek, Grok прямо из браузера (бесплатный вход Puter).", sample: "puter.ai.listModels() — обновляется вживую" },
-    { id: "local_smart", mode: "local_smart", name: "Встроенный разбор", badge: "Без входа", badgeCls: "ai-badge-free", desc: "Мгновенный RAG-поиск и анализ по базе 1 969 правил без интернета и лимитов.", sample: "Всегда доступен" },
-    { id: "openrouter", mode: "byok", prov: "openrouter", name: "OpenRouter", badge: "Есть :free", badgeCls: "ai-badge-key", desc: "Роутер openrouter/free + Llama 3.3, DeepSeek, Gemini, Claude, Grok.", sample: `${BYOK_ENDPOINTS.openrouter.models.length} моделей в списке` },
-    { id: "gemini", mode: "byok", prov: "gemini", name: "Google Gemini", badge: "Свой ключ", badgeCls: "ai-badge-key", desc: "Быстрые Flash-модели с бесплатным лимитом Google AI Studio.", sample: `${BYOK_ENDPOINTS.gemini.models.length} моделей` },
-    { id: "groq", mode: "byok", prov: "groq", name: "Groq", badge: "Свой ключ", badgeCls: "ai-badge-key", desc: "Сверхбыстрые Llama, Qwen 3 и GPT-OSS (есть free tier).", sample: `${BYOK_ENDPOINTS.groq.models.length} моделей` },
-    { id: "grok", mode: "byok", prov: "grok", name: "xAI Grok", badge: "Свой ключ", badgeCls: "ai-badge-key", desc: "Линейка Grok 4.x и Grok 3 напрямую через api.x.ai.", sample: `${BYOK_ENDPOINTS.grok.models.length} моделей` },
-    { id: "claude", mode: "byok", prov: "claude", name: "Anthropic Claude", badge: "Свой ключ", badgeCls: "ai-badge-key", desc: "Claude Sonnet / Opus / Haiku (прямой браузерный заголовок CORS).", sample: `${BYOK_ENDPOINTS.claude.models.length} моделей` },
-    { id: "openai", mode: "byok", prov: "openai", name: "OpenAI / ChatGPT", badge: "Свой ключ", badgeCls: "ai-badge-key", desc: "GPT-4o, GPT-4.1, o4-mini и актуальная серия GPT-6.", sample: `${BYOK_ENDPOINTS.openai.models.length} моделей` },
-    { id: "deepseek", mode: "byok", prov: "deepseek", name: "DeepSeek", badge: "Свой ключ", badgeCls: "ai-badge-key", desc: "DeepSeek Chat, Reasoner, Flash и V4 Pro.", sample: `${BYOK_ENDPOINTS.deepseek.models.length} моделей` },
-    { id: "mistral", mode: "byok", prov: "mistral", name: "Mistral AI", badge: "Свой ключ", badgeCls: "ai-badge-key", desc: "Mistral Small / Medium / Large и Codestral.", sample: `${BYOK_ENDPOINTS.mistral.models.length} моделей` },
-    { id: "ollama", mode: "ollama", name: "Локальная Ollama (ПК)", badge: "Локально", badgeCls: "ai-badge-local", desc: "Твои модели на ПК (127.0.0.1:11435, нужен OLLAMA_ORIGINS=*).", sample: `${OLLAMA_MODELS.length} популярных моделей` },
-  ];
 
   const EN_CHARS = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
   const RU_CHARS = "йцукенгшщзхъфывапролджэячсмитьбюё";
@@ -324,8 +198,6 @@
   let currentDocTitle = "";
   let searchMode = "context";
   let lastSearchQuery = "";
-  let chatHistory = [];
-  let chatBusy = false;
   let latestManifest = null;
   let activeRecognition = null;
   let quizState = null;
@@ -428,13 +300,6 @@
         accounts[currentUserId].data = {
           theme: state.theme,
           favorites: state.favorites,
-          chatProvider: state.chatProvider,
-          chatModel: state.chatModel,
-          byokProvider: state.byokProvider,
-          byokModel: state.byokModel,
-          byokKey: state.byokKey,
-          byokUrl: state.byokUrl,
-          providerConfigs: state.providerConfigs || {},
           quizBest: state.quizBest,
           quizSeenIds: state.quizSeenIds || [],
         };
@@ -973,7 +838,6 @@
     const mainItems = [
       { id: "home", ic: "🏠", lbl: "Главная" },
       { id: "search", ic: "🔍", lbl: "Умный поиск" },
-      { id: "chat", ic: "🤖", lbl: "ИИ-чат", badge: "FREE" },
       { id: "quiz", ic: "📝", lbl: "Тесты" },
       { id: "favorites", ic: "⭐", lbl: "Избранное", badge: favCount ? String(favCount) : "" },
       { id: "changelog", ic: "📢", lbl: "Изменения" },
@@ -1083,7 +947,6 @@
     if (name === "favorites") renderFavorites();
     if (name === "changelog") renderChangelog();
     if (name === "home") renderHome();
-    if (name === "chat" && !chatHistory.length) renderChatWelcome();
   }
 
   function renderDocGallery(pageTitle) {
@@ -1333,6 +1196,7 @@
         if (c.doc) openDoc(c.doc);
         else if (c.view) showView(c.view);
         else if (c.action === "auth") openAuthModal("register");
+        else if (c.action === "desktop") window.open(RELEASE_URL, "_blank", "noopener");
       },
     }));
 
@@ -1386,12 +1250,10 @@
 
     $("searchCountLbl").textContent = res.hits.length
       ? `Найдено: ${res.hits.length} (${searchMode === "context" ? "Контекстный" : "Строгий"} режим)`
-      : "Ничего не найдено — попробуй переформулировать или спросить ИИ";
+      : "Ничего не найдено — попробуй переформулировать запрос";
 
     if (!res.hits.length) {
-      list.innerHTML = `<div class="empty-state">По запросу <strong>«${esc(q)}»</strong> совпадений нет.<br><br>
-        <button class="btn btn-accent" id="emptyAskAi">🤖 Разобрать через ИИ</button></div>`;
-      $("emptyAskAi")?.addEventListener("click", () => sendQueryToChat(q));
+      list.innerHTML = `<div class="empty-state">По запросу <strong>«${esc(q)}»</strong> совпадений нет.<br><br><small style="color:var(--text-dim);">Попробуй включить «Контекстный» режим или упростить формулировку.</small></div>`;
       return;
     }
 
@@ -1447,468 +1309,6 @@
         </div>`
       )
       .join("");
-  }
-
-  // Per-provider isolated config helpers
-  function ensureProviderConfigs() {
-    if (!state.providerConfigs || typeof state.providerConfigs !== "object") {
-      state.providerConfigs = {};
-    }
-    return state.providerConfigs;
-  }
-
-  function getProviderCfg(key) {
-    const cfgs = ensureProviderConfigs();
-    if (!cfgs[key]) {
-      if (key === "puter") {
-        cfgs[key] = { model: state.chatModel || PUTER_MODELS[0][0], key: "", url: "" };
-      } else if (key === "ollama") {
-        cfgs[key] = { model: OLLAMA_MODELS[0], key: "", url: "http://127.0.0.1:11435" };
-      } else if (key === "local_smart") {
-        cfgs[key] = { model: "", key: "", url: "" };
-      } else {
-        const bp = BYOK_ENDPOINTS[key] || BYOK_ENDPOINTS.gemini;
-        const legacyKey = state.byokProvider === key ? (state.byokKey || "") : "";
-        const legacyUrl = state.byokProvider === key && key === "custom" ? (state.byokUrl || "") : "";
-        cfgs[key] = { model: bp.defaultModel, key: legacyKey, url: legacyUrl };
-      }
-    }
-    return cfgs[key];
-  }
-
-  function getActiveConfigKey() {
-    if (state.chatProvider === "byok") return state.byokProvider || "gemini";
-    return state.chatProvider || "puter";
-  }
-
-  function setFieldState(fieldId, inputId, disabled, hintId, hintText) {
-    const f = $(fieldId);
-    const inp = $(inputId);
-    const h = hintId ? $(hintId) : null;
-    if (f) f.classList.toggle("is-disabled", disabled);
-    if (inp) inp.disabled = disabled;
-    if (h) h.textContent = hintText || "";
-  }
-
-  // AI Chat
-  function syncChatModelOptions() {
-    const prov = $("chatProviderSelect").value;
-    const ms = $("chatModelSelect");
-    const refreshBtn = $("chatRefreshModelsBtn");
-    if (prov === "puter") {
-      const pc = getProviderCfg("puter");
-      ms.style.display = "";
-      refreshBtn.style.display = "";
-      ms.innerHTML = PUTER_MODELS.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
-      ms.value = PUTER_MODELS.some(([v]) => v === pc.model) ? pc.model : PUTER_MODELS[0][0];
-      $("chatHint").textContent = puterLiveLoaded
-        ? `🆓 Puter.js: загружено ${PUTER_MODELS.length} живых моделей (GPT, Claude, Gemini, DeepSeek). Вход в Puter только при отправке.`
-        : "🆓 Puter.js (без API-ключа на сайте). Нажми 🔄, чтобы подгрузить полный живой список из 500+ моделей!";
-    } else if (prov === "local_smart") {
-      ms.style.display = "none";
-      refreshBtn.style.display = "none";
-      $("chatHint").textContent = "⚡ Мгновенный разбор прямо в браузере по базе 1 969 правил (без интернета, без входа и без лимитов).";
-    } else if (prov === "byok") {
-      const pid = state.byokProvider || "gemini";
-      const bp = BYOK_ENDPOINTS[pid] || BYOK_ENDPOINTS.gemini;
-      const pc = getProviderCfg(pid);
-      ms.style.display = "";
-      refreshBtn.style.display = "none";
-      const cur = pc.model || bp.defaultModel;
-      const opts = bp.models.includes(cur) ? bp.models : [cur, ...bp.models];
-      ms.innerHTML = opts.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
-      ms.value = cur;
-      $("chatHint").textContent = `🔑 ${bp.label || pid} / ${cur} (ключ хранится только в твоём браузере).`;
-    } else {
-      const pc = getProviderCfg("ollama");
-      ms.style.display = "";
-      refreshBtn.style.display = "none";
-      const cur = pc.model || OLLAMA_MODELS[0];
-      const opts = OLLAMA_MODELS.includes(cur) ? OLLAMA_MODELS : [cur, ...OLLAMA_MODELS];
-      ms.innerHTML = opts.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
-      ms.value = cur;
-      $("chatHint").textContent = `🖥 Локальная Ollama: ${pc.url || "http://127.0.0.1:11435"} (нужен OLLAMA_ORIGINS=*).`;
-    }
-  }
-
-  async function refreshPuterModelsLive() {
-    if (!window.puter?.ai?.listModels) {
-      toast("Puter.js не загрузился (проверь блокировщик рекламы)");
-      return;
-    }
-    toast("Загружаю актуальный список моделей Puter...");
-    try {
-      const list = await window.puter.ai.listModels();
-      if (!Array.isArray(list) || !list.length) {
-        toast("Puter вернул пустой список моделей");
-        return;
-      }
-      const next = [];
-      const seen = new Set();
-      for (const m of list) {
-        const id = typeof m === "string" ? m : (m.id || m.puterId || "");
-        if (!id || seen.has(id)) continue;
-        seen.add(id);
-        const vendor = typeof m === "object" && m.provider ? `${m.provider} • ` : "";
-        next.push([id, `${vendor}${id}`]);
-      }
-      next.sort((a, b) => a[1].localeCompare(b[1]));
-      PUTER_MODELS = next;
-      puterLiveLoaded = true;
-      state.chatProvider = "puter";
-      $("chatProviderSelect").value = "puter";
-      syncChatModelOptions();
-      syncAiSettingsForm();
-      renderAiCatalog();
-      toast(`Загружено моделей Puter: ${next.length} ✓`);
-    } catch (err) {
-      toast(`Ошибка загрузки моделей: ${err.message || err}`);
-    }
-  }
-
-  function syncAiSettingsForm() {
-    const mode = state.chatProvider || "puter";
-    const provSel = $("setByokProvider");
-    const ms = $("setByokModelSelect");
-    const mInp = $("setByokModel");
-    const keyInp = $("setByokKey");
-    const urlInp = $("setByokUrl");
-    if (!provSel || !ms || !mInp || !keyInp || !urlInp) return;
-
-    if (mode === "local_smart") {
-      provSel.value = "gemini";
-      ms.innerHTML = `<option value="">Модель не требуется</option>`;
-      mInp.value = "";
-      keyInp.value = "";
-      urlInp.value = "";
-      setFieldState("fieldAiProvider", "setByokProvider", true, "hintAiProvider", "Недоступно: встроенный разбор без провайдера");
-      setFieldState("fieldAiModelSelect", "setByokModelSelect", true, "hintAiModel", "Работает локально по базе 1 969 правил");
-      setFieldState("fieldAiModel", "setByokModel", true);
-      setFieldState("fieldAiKey", "setByokKey", true, "hintAiKey", "Не требуется");
-      setFieldState("fieldAiUrl", "setByokUrl", true, "hintAiUrl", "Не требуется");
-      return;
-    }
-
-    if (mode === "puter") {
-      const pc = getProviderCfg("puter");
-      const target = pc.model || PUTER_MODELS[0][0];
-      provSel.value = "openai";
-      ms.innerHTML = PUTER_MODELS.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
-      ms.value = PUTER_MODELS.some(([v]) => v === target) ? target : PUTER_MODELS[0][0];
-      mInp.value = ms.value;
-      keyInp.value = "";
-      urlInp.value = "";
-      setFieldState("fieldAiProvider", "setByokProvider", true, "hintAiProvider", "Недоступно: провайдер Puter.js фиксирован");
-      setFieldState("fieldAiModelSelect", "setByokModelSelect", false, "hintAiModel", puterLiveLoaded ? `Список Puter: ${PUTER_MODELS.length} моделей` : "Нажми «Загрузить модели Puter» для всех 500+");
-      setFieldState("fieldAiModel", "setByokModel", false);
-      setFieldState("fieldAiKey", "setByokKey", true, "hintAiKey", "Не требуется (бесплатный вход Puter)");
-      setFieldState("fieldAiUrl", "setByokUrl", true, "hintAiUrl", "Не требуется");
-      return;
-    }
-
-    if (mode === "ollama") {
-      const pc = getProviderCfg("ollama");
-      const target = pc.model || OLLAMA_MODELS[0];
-      const opts = OLLAMA_MODELS.includes(target) ? OLLAMA_MODELS : [target, ...OLLAMA_MODELS];
-      provSel.value = "custom";
-      ms.innerHTML = opts.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
-      ms.value = target;
-      mInp.value = target;
-      keyInp.value = "";
-      urlInp.value = pc.url || "http://127.0.0.1:11435";
-      setFieldState("fieldAiProvider", "setByokProvider", true, "hintAiProvider", "Недоступно: выбрана локальная Ollama");
-      setFieldState("fieldAiModelSelect", "setByokModelSelect", false, "hintAiModel", "Только локальные модели Ollama (не смешиваются с облаком)");
-      setFieldState("fieldAiModel", "setByokModel", false);
-      setFieldState("fieldAiKey", "setByokKey", true, "hintAiKey", "Не требуется для локальной модели");
-      setFieldState("fieldAiUrl", "setByokUrl", false, "hintAiUrl", "Адрес Ollama (нужен OLLAMA_ORIGINS=*)");
-      return;
-    }
-
-    // BYOK API mode: each provider has its own isolated model list & saved key
-    const pid = state.byokProvider || "gemini";
-    const bp = BYOK_ENDPOINTS[pid] || BYOK_ENDPOINTS.gemini;
-    const pc = getProviderCfg(pid);
-    const target = pc.model || bp.defaultModel;
-    const opts = bp.models.includes(target) ? bp.models : [target, ...bp.models];
-    provSel.value = pid;
-    ms.innerHTML = opts.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
-    ms.value = target;
-    mInp.value = target;
-    keyInp.value = pc.key || "";
-    urlInp.value = pid === "custom" ? (pc.url || "") : (bp.url || "Встроенный endpoint");
-    setFieldState("fieldAiProvider", "setByokProvider", false, "hintAiProvider", `Выбран API: ${bp.label}`);
-    setFieldState("fieldAiModelSelect", "setByokModelSelect", false, "hintAiModel", `Только модели ${bp.label} (${bp.models.length} шт.)`);
-    setFieldState("fieldAiModel", "setByokModel", false);
-    setFieldState("fieldAiKey", "setByokKey", false, "hintAiKey", `Сохраняется отдельно для ${bp.label}`);
-    setFieldState("fieldAiUrl", "setByokUrl", pid !== "custom", "hintAiUrl", pid === "custom" ? "Укажи свой OpenAI-совместимый URL" : "Задаётся автоматически провайдером");
-  }
-
-  function syncByokModelDropdown(providerId, wantedModel) {
-    state.byokProvider = providerId;
-    const pc = getProviderCfg(providerId);
-    if (wantedModel) pc.model = wantedModel;
-    syncAiSettingsForm();
-  }
-
-  function renderAiCatalog() {
-    const host = $("aiCatalogGrid");
-    if (!host) return;
-    host.innerHTML = WEB_AI_CATALOG.map((item) => {
-      const active =
-        (item.mode === "puter" && state.chatProvider === "puter") ||
-        (item.mode === "local_smart" && state.chatProvider === "local_smart") ||
-        (item.mode === "ollama" && state.chatProvider === "ollama") ||
-        (item.mode === "byok" && state.chatProvider === "byok" && state.byokProvider === item.prov);
-      const sample = item.id === "puter" && puterLiveLoaded
-        ? `${PUTER_MODELS.length} моделей загружено вживую`
-        : item.sample;
-      return `<button type="button" class="ai-cat-card ${active ? "active" : ""}" data-ai-card="${item.id}">
-        <div class="ai-cat-top">
-          <span class="ai-cat-name">${esc(item.name)}</span>
-          <span class="ai-badge ${item.badgeCls}">${esc(item.badge)}</span>
-        </div>
-        <div class="ai-cat-desc">${esc(item.desc)}</div>
-        <div class="ai-cat-models">${esc(sample)}</div>
-      </button>`;
-    }).join("");
-    host.querySelectorAll("[data-ai-card]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const item = WEB_AI_CATALOG.find((x) => x.id === btn.dataset.aiCard);
-        if (!item) return;
-        state.chatProvider = item.mode;
-        $("chatProviderSelect").value = item.mode;
-        if (item.mode === "byok" && item.prov) {
-          state.byokProvider = item.prov;
-        }
-        saveState();
-        syncChatModelOptions();
-        syncAiSettingsForm();
-        renderAiCatalog();
-        toast(`Выбран ИИ: ${item.name}`);
-      });
-    });
-  }
-
-  function renderChatWelcome() {
-    const box = $("chatMessages");
-    box.innerHTML = `<div class="msg msg-ai">
-      <div class="msg-hdr">🤖 GSRP Codex ИИ</div>
-Привет! Я подключён ко всей базе правил Genius Sculptor RolePlay (<strong>${DATA.rules.length}</strong> пунктов и статей).
-Опиши любую RP-ситуацию или спроси про статью — я подберу подходящие пункты и объясню наказание.
-
-• <strong>Бесплатный ИИ (Puter.js)</strong> — полноценная нейросеть прямо на сайте, без API-ключей.
-• <strong>Встроенный разбор</strong> — мгновенно и вообще без регистрации.</div>`;
-  }
-
-  function formatAiTextWithCites(text, hits) {
-    let html = esc(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-    // Highlight rule codes from matched hits
-    return html;
-  }
-
-  function appendChatMsg(role, text, hits = [], isThinking = false) {
-    const box = $("chatMessages");
-    const div = document.createElement("div");
-    div.className = `msg ${role === "user" ? "msg-user" : "msg-ai"}`;
-    const hdr = role === "user" ? `👤 ${esc(state.userName)}` : `🤖 GSRP ИИ`;
-    let citesHtml = "";
-    if (hits && hits.length) {
-      citesHtml = `<div class="msg-cites">${hits
-        .slice(0, 6)
-        .map(
-          (h) =>
-            `<button class="code-badge" data-jump-doc="${esc(h.rule.p)}" data-jump-uid="${esc(h.rule.u)}" title="${esc(h.rule.p)}">${esc(h.rule.k || h.rule.t || h.rule.p)}</button>`
-        )
-        .join("")}</div>`;
-    }
-    div.innerHTML = `<div class="msg-hdr">${hdr}</div><div>${isThinking ? "⏳ Анализирую базу правил..." : formatAiTextWithCites(text, hits)}</div>${citesHtml}`;
-    box.appendChild(div);
-    div.querySelectorAll("[data-jump-doc]").forEach((el) => {
-      el.addEventListener("click", () => openDoc(el.dataset.jumpDoc, el.dataset.jumpUid));
-    });
-    box.scrollTop = box.scrollHeight;
-    return div;
-  }
-
-  function buildRagContext(hits) {
-    if (!hits.length) return "В базе не найдено точных совпадений.";
-    return hits
-      .slice(0, 7)
-      .map((h, i) => {
-        const r = h.rule;
-        return `${i + 1}) [${r.k || "пункт"}] ${r.t ? r.t + " — " : ""}(${r.p}${r.s ? " / " + r.s : ""})\n${r.b.slice(0, 420)}${r.n ? "\nНаказание: " + r.n : ""}`;
-      })
-      .join("\n\n");
-  }
-
-  function runLocalSmartAnalysis(query, res) {
-    if (!res.hits.length) {
-      return `По запросу «${query}» в базе не нашлось явных нарушений.\n\nПопробуй уточнить детали: кто участвовал (гражданский / коп / мафия), где произошло (город / ЗЗ / база), было ли оружие или причина.`;
-    }
-    const lines = [];
-    if (res.contextLabels.length) {
-      lines.push(`**Распознанная ситуация:** ${res.contextLabels.join(" • ")}`);
-    } else if (res.activatedConcepts.length) {
-      lines.push(`**Определённые темы:** ${res.activatedConcepts.join(", ")}`);
-    }
-    if (res.matchedSlang.length) {
-      lines.push(`**Термины / сленг:** ${res.matchedSlang.join(", ")}`);
-    }
-    lines.push("");
-    lines.push("**Наиболее подходящие пункты и статьи:**");
-    res.hits.slice(0, 5).forEach((h, i) => {
-      const r = h.rule;
-      const snippet = r.b.length > 220 ? r.b.slice(0, 220) + "…" : r.b;
-      lines.push(
-        `${i + 1}. **[${r.k || "п."}]** ${r.p}${r.s ? " — " + r.s : ""}\n   ${snippet}${r.n ? `\n   ⚖ Наказание: ${r.n}` : ""}`
-      );
-    });
-    lines.push("");
-    lines.push("Нажми на синий код пункта ниже, чтобы открыть его полностью в документе.");
-    return lines.join("\n");
-  }
-
-  async function callByokAI(messages) {
-    const prov = state.byokProvider;
-    const pc = getProviderCfg(prov);
-    const key = (pc.key || "").trim();
-    if (!key && prov !== "custom") {
-      throw new Error("Не указан API-ключ в разделе «Настройки».");
-    }
-    const model = (pc.model || "").trim() || BYOK_ENDPOINTS[prov]?.defaultModel || "gemini-3.5-flash-lite";
-    if (prov === "gemini") {
-      const sysMsg = messages.find((m) => m.role === "system")?.content || "";
-      const contents = messages
-        .filter((m) => m.role !== "system")
-        .map((m) => ({
-          role: m.role === "assistant" ? "model" : "user",
-          parts: [{ text: m.content }],
-        }));
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: sysMsg }] },
-            contents,
-          }),
-        }
-      );
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error?.message || `HTTP ${resp.status}`);
-      return data.candidates?.[0]?.content?.parts?.[0]?.text || "Пустой ответ от Gemini.";
-    }
-
-    if (prov === "claude") {
-      const sysMsg = messages.find((m) => m.role === "system")?.content || "";
-      const msgs = messages.filter((m) => m.role !== "system");
-      const resp = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": key,
-          "anthropic-version": "2023-06-01",
-          "anthropic-dangerous-direct-browser-access": "true",
-        },
-        body: JSON.stringify({ model, max_tokens: 1024, system: sysMsg, messages: msgs }),
-      });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error?.message || `HTTP ${resp.status}`);
-      return data.content?.map((c) => c.text || "").join("") || "Пустой ответ от Claude.";
-    }
-
-    const url =
-      prov === "custom"
-        ? `${(pc.url || "").replace(/\/+$/, "")}/v1/chat/completions`
-        : BYOK_ENDPOINTS[prov].url;
-    const headers = { "Content-Type": "application/json" };
-    if (key) headers.Authorization = `Bearer ${key}`;
-    const resp = await fetch(url, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ model, messages, temperature: 0.3 }),
-    });
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data.error?.message || `HTTP ${resp.status}`);
-    return data.choices?.[0]?.message?.content || "Пустой ответ от модели.";
-  }
-
-  async function callOllamaAI(messages) {
-    const pc = getProviderCfg("ollama");
-    const base = (pc.url || "http://127.0.0.1:11435").replace(/\/+$/, "");
-    const model = (pc.model || "").trim() || "qwen2.5:1.5b";
-    const resp = await fetch(`${base}/api/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model, messages, stream: false }),
-    });
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
-    return data.message?.content || "Пустой ответ от Ollama.";
-  }
-
-  async function sendChatMessage(rawText) {
-    const text = String(rawText || "").trim();
-    if (!text || chatBusy) return;
-    chatBusy = true;
-    $("chatSendBtn").disabled = true;
-    $("chatInput").value = "";
-
-    const searchRes = searchRules(text, { mode: "context", limit: 7 });
-    appendChatMsg("user", text);
-    const thinking = appendChatMsg("assistant", "", [], true);
-
-    const sysPrompt =
-      "Ты — опытный помощник по правилам и законам RP-сервера Genius Sculptor RolePlay (Unturned). " +
-      "Отвечай кратко, по делу, на русском языке. Всегда ссылайся ТОЛЬКО на реальные пункты и наказания из переданного контекста базы правил. " +
-      "Формат: Суть / Вердикт → Подходящие пункты/статьи → Наказание.";
-    const userRagPrompt =
-      `Вопрос / ситуация игрока:\n${text}\n\n` +
-      `Найденные пункты из базы GSRP:\n${buildRagContext(searchRes.hits)}`;
-
-    const historyMsgs = [
-      { role: "system", content: sysPrompt },
-      ...chatHistory.slice(-6),
-      { role: "user", content: userRagPrompt },
-    ];
-
-    const prov = $("chatProviderSelect").value;
-    let reply = "";
-    try {
-      if (prov === "local_smart") {
-        reply = runLocalSmartAnalysis(text, searchRes);
-      } else if (prov === "puter") {
-        if (!window.puter?.ai?.chat) {
-          throw new Error("Puter.js не загрузился (возможно блокировщик рекламы). Переключи на «Встроенный разбор» или отключи блокировку.");
-        }
-        const model = $("chatModelSelect").value || "gpt-4o-mini";
-        const resp = await window.puter.ai.chat(historyMsgs, { model });
-        reply =
-          typeof resp === "string"
-            ? resp
-            : resp?.message?.content || resp?.text || String(resp);
-      } else if (prov === "byok") {
-        reply = await callByokAI(historyMsgs);
-      } else {
-        reply = await callOllamaAI(historyMsgs);
-      }
-      chatHistory.push({ role: "user", content: text });
-      chatHistory.push({ role: "assistant", content: reply });
-    } catch (err) {
-      const fallback = runLocalSmartAnalysis(text, searchRes);
-      reply = `⚠ Не удалось получить ответ от облачного ИИ: ${err.message || err}\n\n--- Показываю встроенный разбор по базе ---\n\n${fallback}`;
-    } finally {
-      thinking.remove();
-      appendChatMsg("assistant", reply, searchRes.hits);
-      chatBusy = false;
-      $("chatSendBtn").disabled = false;
-    }
-  }
-
-  function sendQueryToChat(q) {
-    showView("chat");
-    sendChatMessage(q);
   }
 
   // Voice Input (Web Speech API)
@@ -2684,7 +2084,6 @@
   function activateAccount(accId) {
     saveSessionId(accId);
     state = loadState();
-    chatHistory = [];
     buildSidebar();
     syncSettingsUI();
     renderHome();
@@ -2694,7 +2093,6 @@
   function logoutAccount() {
     saveSessionId("");
     state = loadState();
-    chatHistory = [];
     buildSidebar();
     syncSettingsUI();
     renderHome();
@@ -2766,11 +2164,7 @@
     $("setUserName").value = state.userName;
     $("setUserFaction").value = facId;
     populateRankSelect($("setUserRank"), facId, state.rank || "");
-    $("chatProviderSelect").value = state.chatProvider;
     applyTheme(state.theme);
-    syncChatModelOptions();
-    syncAiSettingsForm();
-    renderAiCatalog();
     renderSettingsAccounts();
   }
 
@@ -2874,13 +2268,8 @@
         data: {
           theme: state.theme,
           favorites: [],
-          chatProvider: state.chatProvider,
-          chatModel: state.chatModel,
-          byokProvider: state.byokProvider,
-          byokModel: state.byokModel,
-          byokKey: state.byokKey,
-          byokUrl: state.byokUrl,
           quizBest: {},
+          quizSeenIds: [],
         },
       };
       saveAccounts();
@@ -2996,11 +2385,6 @@
         runSearchUI(q);
       });
     });
-    $("askAiFromSearchBtn").addEventListener("click", () => {
-      const q = $("searchInput").value.trim();
-      if (q) sendQueryToChat(q);
-      else showView("chat");
-    });
 
     // Voice buttons
     $("topVoiceBtn").addEventListener("click", (e) => {
@@ -3018,12 +2402,6 @@
         runSearchUI(t);
       }, e.currentTarget);
     });
-    $("chatVoiceBtn").addEventListener("click", (e) => {
-      startVoice((t) => {
-        $("chatInput").value = t;
-        sendChatMessage(t);
-      }, e.currentTarget);
-    });
 
     // Doc reader
     $("docFilterInput").addEventListener("input", (e) => renderDocRules(currentDocTitle, e.target.value));
@@ -3031,41 +2409,6 @@
       const rules = DATA.rules.filter((r) => r.p === currentDocTitle);
       const txt = rules.map((r) => `${r.k ? `[${r.k}] ` : ""}${r.t ? r.t + " — " : ""}${r.b}${r.n ? ` (Наказание: ${r.n})` : ""}`).join("\n\n");
       navigator.clipboard?.writeText(txt).then(() => toast("Документ скопирован"));
-    });
-
-    // AI Chat
-    $("chatProviderSelect").addEventListener("change", (e) => {
-      state.chatProvider = e.target.value;
-      saveState();
-      syncChatModelOptions();
-      syncAiSettingsForm();
-      renderAiCatalog();
-    });
-    $("chatModelSelect").addEventListener("change", (e) => {
-      const key = getActiveConfigKey();
-      const pc = getProviderCfg(key);
-      pc.model = e.target.value;
-      if (key === "puter") state.chatModel = e.target.value;
-      saveState();
-      syncChatModelOptions();
-      syncAiSettingsForm();
-    });
-    $("chatRefreshModelsBtn").addEventListener("click", refreshPuterModelsLive);
-    $("settingsRefreshPuterBtn").addEventListener("click", refreshPuterModelsLive);
-    $("chatSendBtn").addEventListener("click", () => sendChatMessage($("chatInput").value));
-    $("chatInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        sendChatMessage($("chatInput").value);
-      }
-    });
-    $("chatClearBtn").addEventListener("click", () => {
-      chatHistory = [];
-      renderChatWelcome();
-      toast("Чат очищен");
-    });
-    document.querySelectorAll("[data-chat-q]").forEach((btn) => {
-      btn.addEventListener("click", () => sendChatMessage(btn.dataset.chatQ));
     });
 
     // Quiz
@@ -3106,37 +2449,6 @@
     // Settings
     document.querySelectorAll("[data-theme-pick]").forEach((b) => {
       b.addEventListener("click", () => applyTheme(b.dataset.themePick));
-    });
-    $("setByokProvider").addEventListener("change", (e) => {
-      state.chatProvider = "byok";
-      state.byokProvider = e.target.value;
-      $("chatProviderSelect").value = "byok";
-      saveState();
-      syncAiSettingsForm();
-      syncChatModelOptions();
-      renderAiCatalog();
-    });
-    $("setByokModelSelect").addEventListener("change", (e) => {
-      $("setByokModel").value = e.target.value;
-    });
-    $("saveSettingsBtn").addEventListener("click", () => {
-      const key = getActiveConfigKey();
-      const pc = getProviderCfg(key);
-      if (key !== "local_smart") {
-        pc.model = $("setByokModel").value.trim() || $("setByokModelSelect").value;
-        if (key === "puter") state.chatModel = pc.model;
-      }
-      if (state.chatProvider === "byok") {
-        pc.key = $("setByokKey").value.trim();
-        if (key === "custom") pc.url = $("setByokUrl").value.trim();
-      } else if (state.chatProvider === "ollama") {
-        pc.url = $("setByokUrl").value.trim() || "http://127.0.0.1:11435";
-      }
-      saveState();
-      syncChatModelOptions();
-      syncAiSettingsForm();
-      renderAiCatalog();
-      toast(`Настройки ИИ сохранены (${key}) ✓`);
     });
     $("resetLocalDataBtn").addEventListener("click", () => {
       localStorage.removeItem(STORAGE_KEY);
