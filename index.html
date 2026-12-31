@@ -6,7 +6,7 @@
   <title>GSRP Codex — Кодекс, правила, карты и тесты Genius Sculptor RolePlay</title>
   <meta name="description" content="GSRP Codex — единый портал правил, уставов, законов, карт зон и тестов для Genius Sculptor RolePlay." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23facc15'/%3E%3Cstop offset='1' stop-color='%23b45309'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%230d1424'/%3E%3Cpath d='M32 10l18 7v14c0 12-7.5 20.5-18 24-10.5-3.5-18-12-18-24V17l18-7z' fill='url(%23g)'/%3E%3Ctext x='32' y='40' font-size='18' font-weight='800' text-anchor='middle' fill='%230b1120' font-family='Arial'%3EGS%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=20261231_6" />
+  <link rel="stylesheet" href="style.css?v=20261231_7" />
 </head>
 <body data-theme="gold">
   <div id="loader" class="loader-overlay">
@@ -34,9 +34,9 @@
 
     <div class="global-search">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-dim)" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
-      <input id="topSearchInput" type="text" placeholder="Поиск по документам... (дм, ук 6.2, лив рп)" autocomplete="off" />
+      <input id="topSearchInput" type="text" placeholder="Поиск по документам: дм, ук 6.2, лив рп" autocomplete="off" />
       <span class="search-kbd">Ctrl+K</span>
-      <button class="icon-btn" id="topVoiceBtn" title="Голосовой поиск (Chrome/Edge)">
+      <button class="icon-btn" id="topVoiceBtn" title="Голосовой поиск в Chrome и Edge">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>
       </button>
     </div>
@@ -73,9 +73,9 @@
 
         <div class="panel desktop-ai-banner">
           <div>
-            <div style="font-weight:700; font-size:14.5px; color:var(--accent); margin-bottom:3px;">🤖 ИИ-чат и локальная нейросеть — только в приложении для ПК</div>
+            <div style="font-weight:700; font-size:14.5px; color:var(--accent); margin-bottom:3px;">🤖 ИИ-чат и нейросеть только в приложении для ПК</div>
             <div style="font-size:13px; color:var(--text-muted);">
-              На сайте доступны все правила, законы, карты зон, поиск и тесты. Полноценный ИИ-чат (локальная Ollama, Gemini, Grok, Claude, DeepSeek), оверлей поверх игры и голосовой захват из Discord работают только в десктопном приложении.
+              На сайте доступны все правила, законы, карты зон, поиск и тесты. Полноценный ИИ-чат с Ollama, Gemini, Grok, Claude и DeepSeek, оверлей поверх игры и голосовой захват из Discord работают только в десктопном приложении.
             </div>
           </div>
           <a class="btn btn-accent" href="https://github.com/Yuhimuro/gsrp-rules-finder-updates/releases/latest" target="_blank" rel="noopener">⬇ Скачать для ПК</a>
@@ -95,7 +95,7 @@
         <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
           <div>
             <h1 class="page-hero-title">Поиск по правилам и законам</h1>
-            <p class="page-sub" style="margin:10px 0 0;">Понимает аббревиатуры (<strong>ук, ак, пк, дк, оп</strong>), RP-сленг (<strong>дм, рдм, вдм, ливрп</strong>), опечатки, раскладку и живые ситуации.</p>
+            <p class="page-sub" style="margin:10px 0 0;">Понимает аббревиатуры <strong>ук, ак, пк, дк, оп</strong>, RP-сленг <strong>дм, рдм, вдм, ливрп</strong>, опечатки, раскладку и живые ситуации.</p>
           </div>
           <div class="seg-toggle" id="searchLayoutToggle">
             <button class="seg-btn active" id="layoutClassicBtn" data-layout="classic">📋 Классический</button>
@@ -173,7 +173,7 @@
               </div>
               <div class="chat-input-row">
                 <button class="btn btn-ghost" id="dlgVoiceBtn" style="height:44px; width:44px; padding:0;" title="Голосовой запрос">🎤</button>
-                <textarea id="dlgInput" rows="1" placeholder="Введи запрос или опиши ситуацию... (Enter — найти, история сохраняется)"></textarea>
+                <textarea id="dlgInput" rows="1" placeholder="Введи запрос или опиши ситуацию. Enter — найти, история сохраняется"></textarea>
                 <button class="btn btn-accent" id="dlgSendBtn" style="height:44px; padding:0 18px;">Найти</button>
               </div>
             </div>
@@ -281,7 +281,7 @@
       <section class="view" id="view-admin">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
           <div>
-            <h1 class="page-hero-title">🛡 Админ-панель — Заявки и база</h1>
+            <h1 class="page-hero-title">🛡 Панель администратора — заявки и база аккаунтов</h1>
             <p class="page-sub" style="margin:10px 0 0;">Рассматривай скриншоты из Unturned, управляй базой аккаунтов, ролями, блокировками и резервными копиями.</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -353,9 +353,7 @@
             <button class="btn btn-accent" id="saveAccountBtn">✓ Сохранить профиль</button>
           </div>
           <div style="margin-top:14px;" id="savedAccountsWrap"></div>
-          <small style="display:block; margin-top:10px; color:var(--text-dim);">
-            ℹ️ Сейчас аккаунты, заявки и скриншоты хранятся локально в браузере (<code>localStorage</code>, пароль защищён salted SHA-256). Чтобы заявки с других ПК/телефонов автоматически прилетали тебе, позже можно бесплатно подключить Supabase или Discord Webhook.
-          </small>
+          <small id="accountStorageStatus" style="display:block; margin-top:10px; color:var(--text-dim);"></small>
         </div>
 
         <!-- Заявка на фракцию и звание -->
@@ -365,7 +363,7 @@
             <span id="applyMyStatusBadge"></span>
           </div>
           <div id="applyGuestNotice" style="color:var(--text-muted); font-size:13px; display:none;">
-            Сначала <a href="#" id="applySignInLink">войди или зарегистрируйся</a> (при регистрации выдаётся статус <strong>Гражданский</strong>), после этого можно подать заявку на фракцию со скриншотом ника из Unturned.
+            Сначала <a href="#" id="applySignInLink">войди или зарегистрируйся</a> со статусом <strong>Гражданский</strong>, после этого можно подать заявку на фракцию со скриншотом ника из Unturned.
           </div>
           <form id="factionApplyForm">
             <div id="applyLastResult" style="margin-bottom:12px;"></div>
@@ -383,14 +381,14 @@
                 <input class="text-ctrl" id="applyUnturnedNick" placeholder="Точный ник в Unturned" required />
               </div>
               <div class="field">
-                <label for="applyComment">Комментарий (необязательно)</label>
+                <label for="applyComment">Комментарий</label>
                 <input class="text-ctrl" id="applyComment" placeholder="Кто принял, позывной и т.п." />
               </div>
             </div>
             <div class="field" style="margin-top:12px;">
               <label for="applyScreenshot">Скриншот твоего ника в игре Unturned *</label>
               <input class="text-ctrl" id="applyScreenshot" type="file" accept="image/*" required />
-              <small style="color:var(--text-dim);">Изображение автоматически сжимается в браузере (JPG/PNG/WEBP).</small>
+              <small style="color:var(--text-dim);">Поддерживаются форматы JPG, PNG и WEBP. Изображение сжимается автоматически.</small>
               <div class="shot-preview-wrap" id="applyShotPreviewWrap">
                 <img class="shot-preview-img" id="applyShotPreviewImg" src="" alt="Предпросмотр скриншота" />
                 <div style="font-size:12px; color:var(--text-muted);" id="applyShotInfo"></div>
@@ -428,12 +426,12 @@
           <div>
             <div style="font-weight:700; font-size:14.5px; color:var(--accent); margin-bottom:4px;">🤖 ИИ-чат доступен только в приложении для ПК</div>
             <div style="font-size:13px; color:var(--text-muted);">
-              Локальные модели (Ollama), облачные ИИ-API, голосовой захват из Discord и оверлей поверх игры работают в десктопной версии <strong>GSRP Rules Finder v1.0.1</strong>.
+              Локальные модели Ollama, облачные ИИ-API, голосовой захват из Discord и оверлей поверх игры работают в десктопной версии <strong>GSRP Rules Finder v1.0.1</strong>.
             </div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <a class="btn btn-accent btn-sm" href="https://github.com/Yuhimuro/gsrp-rules-finder-updates/releases/latest" target="_blank" rel="noopener">⬇ Скачать .exe v1.0.1</a>
-            <button class="btn btn-danger btn-sm" id="resetLocalDataBtn">Сбросить локальные данные</button>
+            <button class="btn btn-danger btn-sm" id="resetLocalDataBtn">Сбросить настройки</button>
           </div>
         </div>
       </section>
@@ -472,20 +470,20 @@
           <input class="text-ctrl" id="regNick" placeholder="Например: Arnie Fletcher" autocomplete="username" required />
         </div>
         <div class="field" style="margin-bottom:12px;">
-          <label for="regPass">Пароль (от 4 символов)</label>
-          <input class="text-ctrl" id="regPass" type="password" placeholder="Придумай пароль" autocomplete="new-password" required minlength="4" />
+          <label for="regPass">Пароль от 6 символов</label>
+          <input class="text-ctrl" id="regPass" type="password" placeholder="Придумай пароль" autocomplete="new-password" required minlength="6" />
         </div>
         <div class="panel" style="padding:10px 12px; margin-bottom:14px; background:var(--bg-input); font-size:12.5px; color:var(--text-muted); border-left:3px solid var(--accent-line);">
           👤 При регистрации выдаётся статус <strong style="color:var(--accent);">Гражданский</strong>.<br>
           Чтобы получить фракцию и звание, после входа перейди в <strong>Настройки → Заявка на фракцию</strong> и прикрепи скриншот ника из <strong>Unturned</strong>.
         </div>
-        <button class="btn btn-accent" type="submit" style="width:100%;">Создать аккаунт (Гражданский)</button>
+        <button class="btn btn-accent" type="submit" style="width:100%;">Создать аккаунт</button>
       </form>
 
       <div class="auth-error" id="authError"></div>
 
       <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-        <small style="color:var(--text-dim);">Сохраняется локально в браузере</small>
+        <small id="authModalFooterHint" style="color:var(--text-dim);">Единый аккаунт GSRP Codex</small>
         <button class="btn btn-sm btn-ghost" id="authGuestBtn" type="button">Продолжить как Гражданский</button>
       </div>
     </div>
@@ -499,16 +497,15 @@
         <button class="icon-btn" id="adminSetupCloseBtn" aria-label="Закрыть">✕</button>
       </div>
       <p style="margin:0 0 12px; font-size:13px; color:var(--text-muted);">
-        Придумай личный логин и пароль администратора. Пароль сохраняется только в твоём браузере как salted SHA-256 и никуда не отправляется.
-        После создания заходи через обычную кнопку <strong>«Войти»</strong> — обычные игроки панель админа не видят.
+        Придумай личный ник и пароль администратора. После создания заходи через обычную кнопку <strong>«Войти»</strong> — обычные игроки панель админа не видят.
       </p>
       <form id="adminSetupForm">
         <div class="field" style="margin-bottom:10px;">
-          <label for="admNewNick">Логин (ник) администратора</label>
+          <label for="admNewNick">Ник администратора</label>
           <input class="text-ctrl" id="admNewNick" placeholder="Например: Yuhimuro" required minlength="2" />
         </div>
         <div class="field" style="margin-bottom:14px;">
-          <label for="admNewPass">Пароль администратора (от 6 символов)</label>
+          <label for="admNewPass">Пароль администратора от 6 символов</label>
           <input class="text-ctrl" id="admNewPass" type="password" placeholder="Надёжный пароль" required minlength="6" />
         </div>
         <button class="btn btn-accent" type="submit" style="width:100%;">Создать аккаунт администратора</button>
@@ -530,6 +527,8 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script src="app.js?v=20261231_6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase_config.js?v=20261231_7"></script>
+  <script src="app.js?v=20261231_7"></script>
 </body>
 </html>
