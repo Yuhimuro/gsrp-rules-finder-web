@@ -1,8 +1,7 @@
 // Подключение Supabase для облачных аккаунтов, заявок и скриншотов GSRP Codex.
-// Вставь Project URL и anon public key из Project Settings -> API.
-// Секретный service_role ключ сюда вставлять НЕЛЬЗЯ.
+// Используется ТОЛЬКО публичный publishable ключ. Секретные ключи сюда вставлять НЕЛЬЗЯ.
 window.GSRP_SUPABASE = {
-  url: "",
-  anonKey: "",
+  url: "https://qmigiydsrqugrsugmghc.supabase.co",
+  anonKey: "sb_publishable_0r27A3i_qu4ylWwfdr5odg_XjTC30JX",
   screenshotsBucket: "application-screenshots",
 };
