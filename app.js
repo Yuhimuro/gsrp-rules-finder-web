@@ -186,6 +186,13 @@
     settings: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>',
     doc: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
     pin: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>',
+    rules: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg>',
+    law: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M4 14l3-7 3 7a3 3 0 0 1-6 0z"/><path d="M14 14l3-7 3 7a3 3 0 0 1-6 0z"/></svg>',
+    factions: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    extra: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>',
+    rp: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    lore: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>',
+    folder: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
   };
 
   function loadUiPrefs() {
@@ -264,6 +271,7 @@
     quizSeenIds: [],
     searchLayout: "classic",
     searchHistory: [],
+    openNavGroups: [],
   };
 
   const EN_CHARS = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
@@ -1305,7 +1313,158 @@
     }
   }
 
-  // Build Sidebar
+  const EMPTY_STUB_PAGES = new Set([
+    "Законодательная база",
+    "Правила сервера",
+    "Фракции",
+    "Дополнительное",
+    "ЛОР сервера",
+  ]);
+
+  const WIKI_SECTIONS = [
+    {
+      id: "cat_rules",
+      cat: "Правила сервера",
+      title: "Правила сервера",
+      desc: "Общие правила, терминология, команды и лидеры.",
+      icon: "rules",
+      docs: ["Общие правила", "Общая терминология", "Обязанности лидеров", "Команды игроков"],
+    },
+    {
+      id: "cat_law",
+      cat: "Законодательная база",
+      title: "Законодательная база",
+      desc: "Кодексы, Конституция и законы штата.",
+      icon: "law",
+      subgroups: [
+        {
+          id: "law_codes",
+          title: "Кодексы и Конституция",
+          docs: [
+            "Уголовный Кодекс",
+            "Административный Кодекс",
+            "Процессуальный Кодекс",
+            "Дорожный Кодекс",
+            "Этический кодекс",
+            "Конституция",
+          ],
+        },
+        {
+          id: "law_acts",
+          title: "Законы штата",
+          docs: [
+            'Закон "О закрытых и охраняемых территориях"',
+            'Закон "Об обороте вооружения"',
+            'Закон "О неприкосновенности должностных лиц штата"',
+            'Закон "Об адвокатской деятельности"',
+            'Закон "О прокурорской деятельности"',
+            'Закон "О работе судебной системы"',
+            'Закон "О системе ордеров"',
+          ],
+        },
+      ],
+    },
+    {
+      id: "cat_factions",
+      cat: "Фракции и уставы",
+      title: "Фракции и уставы",
+      desc: "Уставы и регламенты каждой фракции.",
+      icon: "factions",
+      subgroups: [
+        { id: "fac_police", title: "Полиция PPD", docs: ["Правила Полиции", "Устав Полиции/SWAT"] },
+        { id: "fac_swat", title: "SWAT", docs: ["Правила SWAT", "Устав Полиции/SWAT"] },
+        { id: "fac_guard", title: "Гвардия", docs: ["Правила Гвардии", "Устав Гвардии"] },
+        { id: "fac_ems", title: "Медики EMS", docs: ["Правила Медиков", "Устав Медиков"] },
+        { id: "fac_gov", title: "Правительство и Охрана", docs: ["Правила Правительства", "Устав Правительства", "Устав Охраны"] },
+        { id: "fac_mafia", title: "Мафия", docs: ["Правила Мафии"] },
+      ],
+    },
+    {
+      id: "cat_extra",
+      cat: "Дополнительное",
+      title: "Дополнительное",
+      desc: "Капты, банки, рейды, конвои и донат.",
+      icon: "extra",
+      docs: ["Банки/Капты/Аирдропы/PVP", "Рейды/обыски", "Конвоирование поставок", "Возврат доната"],
+    },
+    {
+      id: "cat_rp",
+      cat: "RP-отыгровки",
+      title: "RP-отыгровки",
+      desc: "Примеры команд /me, /do и /try.",
+      icon: "rp",
+      directDoc: "RP-Отыгровки",
+    },
+    {
+      id: "cat_lore",
+      cat: "Лор сервера",
+      title: "Лор сервера",
+      desc: "История фракций и организаций штата.",
+      icon: "lore",
+      docs: ["Полиция", "SWAT", "Гвардия", "Медики", "Итальянская Мафия", "Русская Мафия", "Японская Мафия"],
+    },
+  ];
+
+  function getOpenNavSet() {
+    if (!Array.isArray(state.openNavGroups)) state.openNavGroups = [];
+    return new Set(state.openNavGroups);
+  }
+
+  function setNavGroupOpen(id, open) {
+    const s = getOpenNavSet();
+    if (open) s.add(id);
+    else s.delete(id);
+    state.openNavGroups = [...s];
+    saveState();
+  }
+
+  function getWikiParentsForDoc(docTitle) {
+    const parents = [];
+    for (const sec of WIKI_SECTIONS) {
+      if (sec.directDoc === docTitle) return [];
+      if (sec.docs && sec.docs.includes(docTitle)) {
+        parents.push(sec.id);
+        return parents;
+      }
+      if (sec.subgroups) {
+        for (const sg of sec.subgroups) {
+          if (sg.docs.includes(docTitle)) {
+            parents.push(sec.id, sg.id);
+            return parents;
+          }
+        }
+      }
+    }
+    const page = PAGES_BY_TITLE.get(docTitle);
+    if (page) {
+      const sec = WIKI_SECTIONS.find((s) => s.cat === page.category);
+      if (sec && !sec.directDoc) parents.push(sec.id);
+    }
+    return parents;
+  }
+
+  function countSectionUniqueDocs(sec, grouped) {
+    const uniq = new Set();
+    if (sec.directDoc) return PAGES_BY_TITLE.has(sec.directDoc) ? 1 : 0;
+    if (sec.docs) sec.docs.forEach((t) => { if (PAGES_BY_TITLE.has(t)) uniq.add(t); });
+    if (sec.subgroups) sec.subgroups.forEach((sg) => sg.docs.forEach((t) => { if (PAGES_BY_TITLE.has(t)) uniq.add(t); }));
+    for (const p of grouped.get(sec.cat) || []) {
+      if (!EMPTY_STUB_PAGES.has(p.title)) uniq.add(p.title);
+    }
+    return uniq.size;
+  }
+
+  function renderDocLeaf(title, iconSvg = NAV_SVGS.doc) {
+    if (!PAGES_BY_TITLE.has(title)) return "";
+    const imgCnt = (IMAGES.pages[title] || []).length;
+    return `<button class="nav-item" data-doc="${esc(title)}" title="${esc(title)}">
+      <span class="nav-ic">${iconSvg}</span>
+      <span class="nav-lbl">${esc(title)}</span>
+      ${imgCnt ? `<span class="nav-badge" title="Иллюстрации">${imgCnt}</span>` : ""}
+    </button>`;
+  }
+
+  // Build Sidebar (Clean collapsible Wiki tree)
   function buildSidebar() {
     const sb = $("sidebar");
     const favCount = state.favorites.length;
@@ -1320,7 +1479,7 @@
       { id: "settings", ic: NAV_SVGS.settings, lbl: "Настройки" },
     ];
 
-    let html = `<div class="nav-group"><div class="nav-group-hdr"><span>Главное</span><span class="chev">▾</span></div><div class="nav-items">`;
+    let html = `<div class="nav-group"><div class="nav-group-hdr"><span>Главное</span></div><div class="nav-items">`;
     for (const it of mainItems) {
       html += `<button class="nav-item" data-view="${it.id}">
         <span class="nav-ic">${it.ic}</span>
@@ -1331,54 +1490,141 @@
     html += `</div></div>`;
 
     const fac = getFaction(state.faction);
+    const openSet = getOpenNavSet();
     if (fac.id !== "civilian" && fac.docs.length) {
-      html += `<div class="nav-group faction-nav" style="--fac-color:${fac.color};">
-        <button class="nav-group-hdr" type="button"><span>Фракция • ${esc(fac.short)}</span><span class="chev">▾</span></button>
-        <div class="nav-items">`;
-      for (const title of fac.docs) {
-        if (!PAGES_BY_TITLE.has(title)) continue;
-        const imgCnt = (IMAGES.pages[title] || []).length;
-        html += `<button class="nav-item" data-doc="${esc(title)}" title="${esc(title)}">
-          <span class="nav-ic">${NAV_SVGS.pin}</span>
-          <span class="nav-lbl">${esc(title)}</span>
-          ${imgCnt ? `<span class="nav-badge" title="Иллюстрации">${imgCnt}</span>` : ""}
-        </button>`;
-      }
-      html += `</div></div>`;
+      const facOpen = openSet.has("my_faction");
+      html += `<div class="nav-group faction-nav" style="--fac-color:${fac.color}; margin-bottom:10px;">
+        <div class="wiki-node ${facOpen ? "open" : ""}" data-wiki-id="my_faction">
+          <button class="wiki-trigger" type="button" data-wiki-toggle="my_faction">
+            <span class="wiki-chev">▸</span>
+            <span class="wiki-ic" style="color:${fac.color}; opacity:1;">${NAV_SVGS.pin}</span>
+            <span class="wiki-lbl">Моя фракция • ${esc(fac.short)}</span>
+            <span class="wiki-cnt">${fac.docs.filter((t) => PAGES_BY_TITLE.has(t)).length}</span>
+          </button>
+          <div class="wiki-children">${fac.docs.map((t) => renderDocLeaf(t, NAV_SVGS.pin)).join("")}</div>
+        </div>
+      </div>`;
     }
 
     const grouped = new Map();
     for (const p of DATA.pages) {
-      if (p.category === "Главная") continue;
+      if (p.category === "Главная" || EMPTY_STUB_PAGES.has(p.title)) continue;
       if (!grouped.has(p.category)) grouped.set(p.category, []);
       grouped.get(p.category).push(p);
     }
 
-    for (const cat of CAT_ORDER) {
-      const list = grouped.get(cat);
-      if (!list || !list.length) continue;
-      const collapsed = cat === "Лор сервера" ? "collapsed" : "";
-      html += `<div class="nav-group ${collapsed}">
-        <button class="nav-group-hdr" type="button"><span>${esc(cat)}</span><span class="chev">▾</span></button>
-        <div class="nav-items">`;
-      for (const p of list) {
-        const imgCnt = (IMAGES.pages[p.title] || []).length;
-        html += `<button class="nav-item" data-doc="${esc(p.title)}" title="${esc(p.title)}">
-          <span class="nav-ic">${NAV_SVGS.doc}</span>
-          <span class="nav-lbl">${esc(p.title)}</span>
-          ${imgCnt ? `<span class="nav-badge" title="Иллюстрации">${imgCnt}</span>` : ""}
-        </button>`;
+    const hasAnyOpen = WIKI_SECTIONS.some((s) => openSet.has(s.id));
+    html += `<div class="nav-section-head">
+      <span>База знаний</span>
+      ${hasAnyOpen ? `<button class="nav-collapse-all" type="button" id="wikiCollapseAllBtn" title="Свернуть все разделы">Свернуть</button>` : ""}
+    </div>`;
+
+    for (const sec of WIKI_SECTIONS) {
+      const secIcon = NAV_SVGS[sec.icon] || NAV_SVGS.doc;
+      if (sec.directDoc) {
+        if (!PAGES_BY_TITLE.has(sec.directDoc)) continue;
+        html += `<div class="wiki-node">
+          <button class="nav-item" data-doc="${esc(sec.directDoc)}" style="font-weight:600; padding-left:29px;">
+            <span class="nav-ic">${secIcon}</span>
+            <span class="nav-lbl">${esc(sec.title)}</span>
+          </button>
+        </div>`;
+        continue;
       }
-      html += `</div></div>`;
+
+      const totalDocs = countSectionUniqueDocs(sec, grouped);
+      if (!totalDocs) continue;
+
+      const isOpen = openSet.has(sec.id);
+      const listed = new Set();
+      let childrenHtml = "";
+
+      if (sec.subgroups) {
+        for (const sg of sec.subgroups) {
+          const validDocs = sg.docs.filter((t) => PAGES_BY_TITLE.has(t));
+          if (!validDocs.length) continue;
+          validDocs.forEach((t) => listed.add(t));
+          const sgOpen = openSet.has(sg.id);
+          const sgActive = currentView === "doc" && validDocs.includes(currentDocTitle);
+          childrenHtml += `<div class="wiki-node level-2 ${sgOpen ? "open" : ""} ${sgActive ? "has-active" : ""}" data-wiki-id="${sg.id}">
+            <button class="wiki-trigger" type="button" data-wiki-toggle="${sg.id}">
+              <span class="wiki-chev">▸</span>
+              <span class="wiki-ic">${NAV_SVGS.folder}</span>
+              <span class="wiki-lbl">${esc(sg.title)}</span>
+              <span class="wiki-cnt">${validDocs.length}</span>
+            </button>
+            <div class="wiki-children">${validDocs.map((t) => renderDocLeaf(t)).join("")}</div>
+          </div>`;
+        }
+      } else if (sec.docs) {
+        for (const t of sec.docs) {
+          if (!PAGES_BY_TITLE.has(t)) continue;
+          listed.add(t);
+          childrenHtml += renderDocLeaf(t);
+        }
+      }
+
+      // Автоматически добавляем любые новые страницы категории, которых ещё нет в ручной карте
+      for (const p of grouped.get(sec.cat) || []) {
+        if (!listed.has(p.title)) {
+          childrenHtml += renderDocLeaf(p.title);
+        }
+      }
+
+      const secActive =
+        currentView === "doc" &&
+        ((grouped.get(sec.cat) || []).some((p) => p.title === currentDocTitle) ||
+          (sec.subgroups || []).some((sg) => sg.docs.includes(currentDocTitle)));
+
+      html += `<div class="wiki-node ${isOpen ? "open" : ""} ${secActive ? "has-active" : ""}" data-wiki-id="${sec.id}">
+        <button class="wiki-trigger" type="button" data-wiki-toggle="${sec.id}">
+          <span class="wiki-chev">▸</span>
+          <span class="wiki-ic">${secIcon}</span>
+          <span class="wiki-lbl">${esc(sec.title)}</span>
+          <span class="wiki-cnt">${totalDocs}</span>
+        </button>
+        <div class="wiki-children">${childrenHtml}</div>
+      </div>`;
     }
 
     sb.innerHTML = html;
 
-    sb.querySelectorAll(".nav-group-hdr").forEach((hdr) => {
-      hdr.addEventListener("click", () => {
-        const grp = hdr.closest(".nav-group");
-        if (grp) grp.classList.toggle("collapsed");
+    sb.querySelectorAll("[data-wiki-toggle]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.wikiToggle;
+        const node = btn.closest(".wiki-node");
+        if (!node) return;
+        const willOpen = !node.classList.contains("open");
+        node.classList.toggle("open", willOpen);
+        setNavGroupOpen(id, willOpen);
+        // Обновляем видимость кнопки «Свернуть»
+        const head = sb.querySelector(".nav-section-head");
+        if (head) {
+          const anyOpen = WIKI_SECTIONS.some((s) => getOpenNavSet().has(s.id));
+          const oldBtn = $("wikiCollapseAllBtn");
+          if (anyOpen && !oldBtn) {
+            const cb = document.createElement("button");
+            cb.className = "nav-collapse-all";
+            cb.type = "button";
+            cb.id = "wikiCollapseAllBtn";
+            cb.textContent = "Свернуть";
+            cb.addEventListener("click", () => {
+              state.openNavGroups = [];
+              saveState();
+              buildSidebar();
+            });
+            head.appendChild(cb);
+          } else if (!anyOpen && oldBtn) {
+            oldBtn.remove();
+          }
+        }
       });
+    });
+
+    $("wikiCollapseAllBtn")?.addEventListener("click", () => {
+      state.openNavGroups = [];
+      saveState();
+      buildSidebar();
     });
 
     sb.querySelectorAll("[data-view]").forEach((btn) => {
@@ -1399,11 +1645,15 @@
   }
 
   function syncSidebarActive() {
-    $("sidebar").querySelectorAll(".nav-item").forEach((el) => {
+    const sb = $("sidebar");
+    sb.querySelectorAll(".nav-item").forEach((el) => {
       const isActive =
         (currentView === "doc" && el.dataset.doc === currentDocTitle) ||
         (currentView !== "doc" && el.dataset.view === currentView);
       el.classList.toggle("active", isActive);
+    });
+    sb.querySelectorAll(".wiki-node").forEach((node) => {
+      node.classList.toggle("has-active", Boolean(node.querySelector(".nav-item.active")));
     });
   }
 
@@ -1506,6 +1756,22 @@
       return;
     }
     currentDocTitle = pageTitle;
+    const parents = getWikiParentsForDoc(pageTitle);
+    if (parents.length) {
+      const openSet = getOpenNavSet();
+      let changed = false;
+      for (const pid of parents) {
+        if (!openSet.has(pid)) {
+          openSet.add(pid);
+          changed = true;
+        }
+      }
+      if (changed) {
+        state.openNavGroups = [...openSet];
+        saveState();
+      }
+      buildSidebar();
+    }
     $("docBreadcrumb").textContent = page.category;
     $("docTitle").textContent = page.title;
     $("docSourceLink").href = page.url;
@@ -1709,6 +1975,45 @@
     grid.querySelectorAll("[data-qcard]").forEach((btn) => {
       btn.addEventListener("click", () => cards[Number(btn.dataset.qcard)].action());
     });
+
+    const wikiDirHost = $("homeWikiDir");
+    if (wikiDirHost) {
+      const groupedHome = new Map();
+      for (const p of DATA.pages) {
+        if (p.category === "Главная" || EMPTY_STUB_PAGES.has(p.title)) continue;
+        if (!groupedHome.has(p.category)) groupedHome.set(p.category, []);
+        groupedHome.get(p.category).push(p);
+      }
+      wikiDirHost.innerHTML = WIKI_SECTIONS.map((sec) => {
+        const cnt = countSectionUniqueDocs(sec, groupedHome);
+        return `<button class="wiki-dir-card" type="button" data-open-wiki="${sec.id}">
+          <div class="wiki-dir-card-top">
+            <span class="wiki-dir-card-top-l">${NAV_SVGS[sec.icon] || NAV_SVGS.doc}<span>${esc(sec.title)}</span></span>
+            <span class="wiki-cnt">${cnt}</span>
+          </div>
+          <div class="wiki-dir-card-desc">${esc(sec.desc)}</div>
+        </button>`;
+      }).join("");
+      wikiDirHost.querySelectorAll("[data-open-wiki]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.openWiki;
+          const sec = WIKI_SECTIONS.find((s) => s.id === id);
+          if (!sec) return;
+          if (sec.directDoc) {
+            openDoc(sec.directDoc);
+            return;
+          }
+          state.openNavGroups = [id];
+          saveState();
+          buildSidebar();
+          const node = document.querySelector(`[data-wiki-id="${id}"]`);
+          if (node) node.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          if (window.innerWidth <= 900) {
+            document.body.classList.add("sidebar-open");
+          }
+        });
+      });
+    }
 
     $("homeStats").innerHTML = `
       <div class="stat-chip"><span class="stat-val">${DATA.pages.length}</span><span class="stat-lbl">документов в базе</span></div>
