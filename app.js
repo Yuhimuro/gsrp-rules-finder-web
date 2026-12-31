@@ -26,15 +26,15 @@
       homeCards: [
         { ic: "📜", title: "Общие правила", desc: "Базовые правила сервера и наказания.", doc: "Общие правила" },
         { ic: "⚖", title: "Уголовный Кодекс", desc: "Статьи, преступления и сроки наказаний.", doc: "Уголовный Кодекс" },
-        { ic: "🖥", title: "ИИ-чат (только в приложении)", desc: "Доступен в десктопной версии GSRP для ПК.", action: "desktop" },
+        { ic: "🖥", title: "ИИ-чат в приложении", desc: "Доступен в десктопной версии GSRP для ПК.", action: "desktop" },
         { ic: "📝", title: "Тесты", desc: "Проверь знание уставов, УК и RP-терминов.", view: "quiz" },
-        { ic: "🔍", title: "Умный поиск", desc: "Аббревиатуры (ук, ак, пк), сленг (дм, рдм) и голос.", view: "search" },
+        { ic: "🔍", title: "Умный поиск", desc: "Аббревиатуры ук, ак, пк, сленг дм, рдм и голос.", view: "search" },
         { ic: "🛡", title: "Привязать фракцию", desc: "Войди или зарегистрируйся, чтобы открыть раздел своей фракции.", action: "auth" },
       ],
     },
     {
       id: "police",
-      name: "Полиция (PPD)",
+      name: "Полиция PPD",
       short: "Полиция",
       icon: "🚓",
       color: "#3b82f6",
@@ -46,7 +46,7 @@
         { ic: "⚖", title: "Процессуальный Кодекс", desc: "Задержание, обыск, права и порядок ареста.", doc: "Процессуальный Кодекс" },
         { ic: "📕", title: "Уголовный Кодекс", desc: "Статьи и сроки лишения свободы.", doc: "Уголовный Кодекс" },
         { ic: "📝", title: "Тесты PPD", desc: "Проверь знание устава, ПК и УК.", view: "quiz" },
-        { ic: "🔍", title: "Умный поиск", desc: "Аббревиатуры (ук, пк, дк), сленг и голос.", view: "search" },
+        { ic: "🔍", title: "Умный поиск", desc: "Аббревиатуры ук, пк, дк, сленг и голос.", view: "search" },
       ],
     },
     {
@@ -68,7 +68,7 @@
     },
     {
       id: "guard",
-      name: "Гвардия (PNG)",
+      name: "Гвардия PNG",
       short: "Гвардия",
       icon: "🪖",
       color: "#22c55e",
@@ -85,7 +85,7 @@
     },
     {
       id: "medic",
-      name: "Медики (EMS)",
+      name: "Медики EMS",
       short: "EMS",
       icon: "🚑",
       color: "#ef4444",
@@ -179,10 +179,24 @@
     "RP-отыгровки": "🎭",
   };
 
+  // Supabase cloud client (activated automatically when web/supabase_config.js has url & anonKey)
+  const SB_CFG = window.GSRP_SUPABASE || {};
+  const SB_BUCKET = SB_CFG.screenshotsBucket || "application-screenshots";
+  const sb =
+    SB_CFG.url &&
+    SB_CFG.anonKey &&
+    window.supabase &&
+    typeof window.supabase.createClient === "function"
+      ? window.supabase.createClient(SB_CFG.url, SB_CFG.anonKey, {
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+        })
+      : null;
+  let sbSaveTimer = null;
+
   // Global app state
-  let accounts = loadAccounts();
-  let currentUserId = loadSessionId();
-  let applications = loadApplications();
+  let accounts = sb ? {} : loadAccounts();
+  let currentUserId = sb ? "" : loadSessionId();
+  let applications = sb ? [] : loadApplications();
   let isAdmin = Boolean(currentUserId && accounts[currentUserId]?.isAdmin);
   let adminFilter = "pending";
   let pendingScreenshotDataUrl = "";
@@ -222,6 +236,7 @@
   }
 
   function saveAccounts() {
+    if (sb) return;
     try {
       localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
     } catch (_) {}
@@ -239,17 +254,174 @@
   }
 
   function saveApplications() {
+    if (sb) return true;
     try {
       localStorage.setItem(APPLICATIONS_KEY, JSON.stringify(applications));
       return true;
     } catch (e) {
-      toast("Хранилище браузера переполнено — удали старые заявки или выбери картинку меньше");
+      toast("Не удалось сохранить заявку — удали старые заявки или выбери картинку меньше");
       return false;
     }
   }
 
   function syncAdminFlag() {
     isAdmin = Boolean(currentUserId && accounts[currentUserId]?.isAdmin);
+  }
+
+  async function nickToAuthEmail(nickOrEmail) {
+    const clean = String(nickOrEmail || "").trim().toLowerCase();
+    if (clean.includes("@")) return clean;
+    const h = await hashPassword(clean, "gsrp_codex_id_v1");
+    return `u_${h.slice(0, 20)}@users.example.com`;
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    const parts = String(dataUrl).split(",");
+    const mime = (parts[0].match(/:(.*?);/) || [])[1] || "image/jpeg";
+    const bin = atob(parts[1] || "");
+    const len = bin.length;
+    const arr = new Uint8Array(len);
+    for (let i = 0; i < len; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  }
+
+  function mapProfileRow(row) {
+    return {
+      nick: row.nick,
+      faction: row.faction || "civilian",
+      rank: row.rank || "",
+      isAdmin: Boolean(row.is_admin),
+      banned: Boolean(row.banned),
+      createdAt: row.created_at || new Date().toISOString(),
+      data: {
+        theme: row.theme || "gold",
+        favorites: Array.isArray(row.favorites) ? row.favorites : [],
+        quizBest: row.quiz_best && typeof row.quiz_best === "object" ? row.quiz_best : {},
+        quizSeenIds: Array.isArray(row.quiz_seen_ids) ? row.quiz_seen_ids : [],
+        searchLayout: row.search_layout || "classic",
+        searchHistory: Array.isArray(row.search_history) ? row.search_history : [],
+      },
+    };
+  }
+
+  function scheduleSbProfileSave() {
+    if (!sb || !currentUserId) return;
+    clearTimeout(sbSaveTimer);
+    sbSaveTimer = setTimeout(async () => {
+      try {
+        const payload = {
+          nick: state.userName,
+          theme: state.theme || "gold",
+          favorites: Array.isArray(state.favorites) ? state.favorites : [],
+          quiz_best: state.quizBest || {},
+          quiz_seen_ids: Array.isArray(state.quizSeenIds) ? state.quizSeenIds : [],
+          search_layout: state.searchLayout || "classic",
+          search_history: (Array.isArray(state.searchHistory) ? state.searchHistory : []).slice(-30),
+        };
+        if (isAdmin) {
+          payload.faction = state.faction || "civilian";
+          payload.rank = state.faction === "civilian" ? "" : state.rank || "";
+        }
+        const { error } = await sb.from("profiles").update(payload).eq("id", currentUserId);
+        if (error) console.warn("Supabase profile save error:", error.message);
+      } catch (e) {
+        console.warn("Supabase profile save failed:", e);
+      }
+    }, 250);
+  }
+
+  async function mapApplicationsWithUrls(rows) {
+    const paths = (rows || []).map((r) => r.screenshot_path).filter(Boolean);
+    const urlMap = new Map();
+    if (sb && paths.length) {
+      const { data: signed } = await sb.storage.from(SB_BUCKET).createSignedUrls(paths, 3600);
+      if (Array.isArray(signed)) {
+        signed.forEach((s) => {
+          if (s.path && s.signedUrl) urlMap.set(s.path, s.signedUrl);
+        });
+      }
+    }
+    return (rows || []).map((r) => ({
+      id: r.id,
+      accountId: r.user_id,
+      accountNick: r.account_nick,
+      unturnedNick: r.unturned_nick,
+      faction: r.faction,
+      rank: r.rank,
+      comment: r.comment || "",
+      screenshotPath: r.screenshot_path || "",
+      screenshot: urlMap.get(r.screenshot_path) || "",
+      status: r.status || "pending",
+      adminNote: r.admin_note || "",
+      createdAt: r.created_at ? new Date(r.created_at).getTime() : Date.now(),
+      reviewedAt: r.reviewed_at ? new Date(r.reviewed_at).getTime() : null,
+    }));
+  }
+
+  async function sbLoadOwnApplications() {
+    if (!sb || !currentUserId) return;
+    const { data, error } = await sb
+      .from("applications")
+      .select("*")
+      .eq("user_id", currentUserId)
+      .order("created_at", { ascending: false });
+    if (error) {
+      console.warn("Supabase own apps error:", error.message);
+      return;
+    }
+    applications = await mapApplicationsWithUrls(data || []);
+  }
+
+  async function sbLoadAdminData() {
+    if (!sb || !isAdmin) return;
+    const [profRes, appRes] = await Promise.all([
+      sb.from("profiles").select("*").order("created_at", { ascending: false }),
+      sb.from("applications").select("*").order("created_at", { ascending: false }),
+    ]);
+    if (!profRes.error && Array.isArray(profRes.data)) {
+      const next = {};
+      for (const row of profRes.data) next[row.id] = mapProfileRow(row);
+      accounts = next;
+    }
+    if (!appRes.error && Array.isArray(appRes.data)) {
+      applications = await mapApplicationsWithUrls(appRes.data);
+    }
+  }
+
+  async function sbSyncSession() {
+    if (!sb) return;
+    const { data: sessData } = await sb.auth.getSession();
+    const user = sessData?.session?.user;
+    if (!user) {
+      currentUserId = "";
+      accounts = {};
+      applications = [];
+      isAdmin = false;
+      state = loadState();
+      return;
+    }
+    const { data: prof, error } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+    if (error || !prof) {
+      console.warn("Supabase profile load error:", error?.message || "profile missing");
+      currentUserId = "";
+      isAdmin = false;
+      state = loadState();
+      return;
+    }
+    if (prof.banned) {
+      await sb.auth.signOut();
+      currentUserId = "";
+      isAdmin = false;
+      state = loadState();
+      toast("Этот аккаунт заблокирован администратором");
+      return;
+    }
+    currentUserId = user.id;
+    accounts = { [user.id]: mapProfileRow(prof) };
+    isAdmin = Boolean(prof.is_admin);
+    state = loadState();
+    if (isAdmin) await sbLoadAdminData();
+    else await sbLoadOwnApplications();
   }
 
   function compressImageToDataUrl(file) {
@@ -290,6 +462,7 @@
 
   function saveSessionId(sid) {
     currentUserId = sid || "";
+    if (sb) return;
     try {
       if (currentUserId) localStorage.setItem(SESSION_KEY, currentUserId);
       else localStorage.removeItem(SESSION_KEY);
@@ -366,7 +539,8 @@
           searchLayout: state.searchLayout || "classic",
           searchHistory: (state.searchHistory || []).slice(-30),
         };
-        saveAccounts();
+        if (sb) scheduleSbProfileSave();
+        else saveAccounts();
       } else {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       }
@@ -905,7 +1079,7 @@
       { id: "quiz", ic: "📝", lbl: "Тесты" },
       { id: "favorites", ic: "⭐", lbl: "Избранное", badge: favCount ? String(favCount) : "" },
       { id: "changelog", ic: "📢", lbl: "Изменения" },
-      ...(isAdmin ? [{ id: "admin", ic: "🛡", lbl: "Заявки (Админ)", badge: pendingAppsCnt ? String(pendingAppsCnt) : "" }] : []),
+      ...(isAdmin ? [{ id: "admin", ic: "🛡", lbl: "Заявки", badge: pendingAppsCnt ? String(pendingAppsCnt) : "" }] : []),
       { id: "settings", ic: "⚙", lbl: "Настройки" },
     ];
 
@@ -1012,8 +1186,23 @@
     if (name === "favorites") renderFavorites();
     if (name === "changelog") renderChangelog();
     if (name === "home") renderHome();
-    if (name === "admin") renderAdminPanel();
-    if (name === "settings") syncSettingsUI();
+    if (name === "admin") {
+      if (sb && isAdmin) {
+        sbLoadAdminData().then(() => {
+          buildSidebar();
+          if (currentView === "admin") renderAdminPanel();
+        });
+      }
+      renderAdminPanel();
+    }
+    if (name === "settings") {
+      if (sb && currentUserId) {
+        sbLoadOwnApplications().then(() => {
+          if (currentView === "settings") renderApplyPanel();
+        });
+      }
+      syncSettingsUI();
+    }
   }
 
   function renderDocGallery(pageTitle) {
@@ -1237,7 +1426,7 @@
     $("homeRole").style.color = fac.color;
     $("homeAuthHint").innerHTML = isLogged
       ? ""
-      : `(<a href="#" id="homeSignInLink">Войти или привязать фракцию</a>)`;
+      : `• <a href="#" id="homeSignInLink">Войти или привязать фракцию</a>`;
     $("homeSignInLink")?.addEventListener("click", (e) => {
       e.preventDefault();
       openAuthModal("register");
@@ -1315,13 +1504,13 @@
 
     const list = $("searchResults");
     if (!q.trim()) {
-      $("searchCountLbl").textContent = "Введи запрос, код пункта (1.05, ук 6.2, t1) или опиши ситуацию";
+      $("searchCountLbl").textContent = "Введи запрос, код пункта 1.05, ук 6.2, t1 или опиши ситуацию";
       list.innerHTML = `<div class="empty-state">Начни вводить запрос выше — результаты появятся мгновенно ⚡</div>`;
       return;
     }
 
     $("searchCountLbl").textContent = res.hits.length
-      ? `Найдено: ${res.hits.length} (${searchMode === "context" ? "Контекстный" : "Строгий"} режим)`
+      ? `Найдено: ${res.hits.length} • ${searchMode === "context" ? "Контекстный" : "Строгий"} режим`
       : "Ничего не найдено — попробуй переформулировать запрос";
 
     if (!res.hits.length) {
@@ -1362,7 +1551,7 @@
   function renderDialogEmpty() {
     $("dlgMessages").innerHTML = `<div class="msg msg-ai">
       <div class="msg-hdr">🔍 Умный поиск GSRP Codex</div>
-Опиши любую RP-ситуацию или напиши номер статьи / аббревиатуру (например: <strong>ук 6.2</strong>, <strong>дм</strong>, <strong>лив с разборок</strong>).
+Опиши любую RP-ситуацию или напиши номер статьи / аббревиатуру, например: <strong>ук 6.2</strong>, <strong>дм</strong>, <strong>лив с разборок</strong>.
 Все запросы и найденные пункты сохраняются в истории диалога — можно быстро вернуться к любому прошлому поиску или переключиться на <strong>📋 Классический</strong> вид.</div>`;
   }
 
@@ -1380,7 +1569,7 @@
       : `<div style="color:var(--text-muted); margin-top:6px;">По этому запросу ничего не найдено. Попробуй включить <strong>Контекстный</strong> режим или упростить формулировку.</div>`;
 
     const moreBtn = res.hits.length > limitShown
-      ? `<button class="btn btn-sm btn-ghost" style="margin-top:8px;" data-dlg-more="${esc(entry.id)}">Показать все результаты (${res.hits.length})</button>`
+      ? `<button class="btn btn-sm btn-ghost" style="margin-top:8px;" data-dlg-more="${esc(entry.id)}">Показать все результаты: ${res.hits.length}</button>`
       : "";
 
     return `<div class="msg msg-user">
@@ -1540,9 +1729,9 @@
       topic: "Общая терминология",
       meta: "RP-ситуация • Терминология",
       question: "Игрок без какой-либо РП-причины и диалога открыл огонь и убил другого игрока. Как называется это нарушение?",
-      answer: "DM (Death Match)",
-      wrong: ["FD (Free Damage)", "DB (Drive By)", "PG (Power Gaming)"],
-      explain: "Убийство без РП-причины — DM (Death Match). Наказание: от 1 варна, бан от 1 дня.",
+      answer: "DM — Death Match",
+      wrong: ["FD — Free Damage", "DB — Drive By", "PG — Power Gaming"],
+      explain: "Убийство без РП-причины — DM, Death Match. Наказание: от 1 варна, бан от 1 дня.",
       doc: "Общая терминология",
     },
     {
@@ -1550,9 +1739,9 @@
       topic: "Общая терминология",
       meta: "RP-ситуация • Терминология",
       question: "Игрок просто так нанёс несколько ударов прохожему и оставил его живым с половиной здоровья. Что он нарушил?",
-      answer: "FD (Free Damage)",
-      wrong: ["DM (Death Match)", "TK (Team Kill)", "SK (Spawn Kill)"],
-      explain: "Нанесение урона без РП-причины (без убийства) — FD (Free Damage). Наказание: от 1 варна.",
+      answer: "FD — Free Damage",
+      wrong: ["DM — Death Match", "TK — Team Kill", "SK — Spawn Kill"],
+      explain: "Нанесение урона без РП-причины и без убийства — FD, Free Damage. Наказание: от 1 варна.",
       doc: "Общая терминология",
     },
     {
@@ -1560,9 +1749,9 @@
       topic: "Общая терминология",
       meta: "RP-ситуация • Терминология",
       question: "Водитель специально разогнался и переехал пешехода на тротуаре автомобилем. Какой это термин?",
-      answer: "DB (Drive By)",
-      wrong: ["BH (Bunny Hop)", "RK (Revenge Killing)", "MG (Meta Gaming)"],
-      explain: "Намеренный наезд транспортом на игрока — DB (Drive By). Наказание: от 1 варна.",
+      answer: "DB — Drive By",
+      wrong: ["BH — Bunny Hop", "RK — Revenge Killing", "MG — Meta Gaming"],
+      explain: "Намеренный наезд транспортом на игрока — DB, Drive By. Наказание: от 1 варна.",
       doc: "Общая терминология",
     },
     {
@@ -1570,9 +1759,9 @@
       topic: "Общая терминология",
       meta: "RP-ситуация • Терминология",
       question: "Друг в Discord подсказал игроку, где прячется его цель, и игрок сразу приехал туда в игре. Что это за нарушение?",
-      answer: "MG (Meta Gaming)",
-      wrong: ["PG (Power Gaming)", "NLR (New Life Rule)", "NRP (Non Role Play)"],
-      explain: "Использование внеигровой (NRP) информации в РП-процессе — MG (Meta Gaming).",
+      answer: "MG — Meta Gaming",
+      wrong: ["PG — Power Gaming", "NLR — New Life Rule", "NRP — Non Role Play"],
+      explain: "Использование внеигровой NRP-информации в РП-процессе — MG, Meta Gaming.",
       doc: "Общая терминология",
     },
     {
@@ -1580,9 +1769,9 @@
       topic: "Общая терминология",
       meta: "RP-ситуация • Терминология",
       question: "Безоружный гражданский бросился с кулаками сразу на троих вооружённых бойцов. Какой это термин?",
-      answer: "PG (Power Gaming)",
-      wrong: ["DM (Death Match)", "SK (Spawn Kill)", "BH (Bunny Hop)"],
-      explain: "Изображение героя / нереалистичное поведение (например, драка 1 vs 3) — PG (Power Gaming). Бан от 1 дня.",
+      answer: "PG — Power Gaming",
+      wrong: ["DM — Death Match", "SK — Spawn Kill", "BH — Bunny Hop"],
+      explain: "Изображение героя и нереалистичное поведение, например драка 1 vs 3 — PG, Power Gaming. Бан от 1 дня.",
       doc: "Общая терминология",
     },
     {
@@ -1592,7 +1781,7 @@
       question: "Сколько минут событий обязан забыть персонаж после смерти согласно правилу новой жизни?",
       answer: "30 минут",
       wrong: ["5 минут", "10 минут", "60 минут"],
-      explain: "По NLR (New Life Rule) после смерти вы забываете всё, что произошло в течение последних 30 минут.",
+      explain: "По NLR — New Life Rule — после смерти вы забываете всё, что произошло в течение последних 30 минут.",
       doc: "Общая терминология",
     },
     {
@@ -1600,9 +1789,9 @@
       topic: "Общая терминология",
       meta: "RP-ситуация • Терминология",
       question: "Игрок умер в перестрелке и сразу после возрождения побежал обратно на место гибели, чтобы помочь союзникам и забрать вещи. Что это?",
-      answer: "RK (Revenge Killing)",
-      wrong: ["SK (Spawn Kill)", "RPK (Role Play Kill)", "FD (Free Damage)"],
-      explain: "Возвращение на место смерти ради помощи союзникам или возврата вещей — RK (Revenge Killing).",
+      answer: "RK — Revenge Killing",
+      wrong: ["SK — Spawn Kill", "RPK — Role Play Kill", "FD — Free Damage"],
+      explain: "Возвращение на место смерти ради помощи союзникам или возврата вещей — RK, Revenge Killing.",
       doc: "Общая терминология",
     },
     {
@@ -1610,9 +1799,9 @@
       topic: "Общая терминология",
       meta: "RP-ситуация • Терминология",
       question: "Игрок передвигается по городу постоянными прыжками и стрейфами для ускорения бега. Какое это нарушение?",
-      answer: "BH (Bunny Hop)",
-      wrong: ["PG (Power Gaming)", "DB (Drive By)", "MG (Meta Gaming)"],
-      explain: "NRP-бег с постоянными прыжками и стрейфами — BH (Bunny Hop). Наказание: от 1 варна.",
+      answer: "BH — Bunny Hop",
+      wrong: ["PG — Power Gaming", "DB — Drive By", "MG — Meta Gaming"],
+      explain: "NRP-бег с постоянными прыжками и стрейфами — BH, Bunny Hop. Наказание: от 1 варна.",
       doc: "Общая терминология",
     },
     {
@@ -1620,9 +1809,9 @@
       topic: "Общая терминология",
       meta: "RP-ситуация • Терминология",
       question: "Боец намеренно застрелил напарника из своей же фракции/группы. Как называется это нарушение?",
-      answer: "TK (Team Kill)",
-      wrong: ["DM (Death Match)", "SK (Spawn Kill)", "FD (Free Damage)"],
-      explain: "Намеренное убийство союзника из одной фракции/группы — TK (Team Kill). Бан от 1 дня.",
+      answer: "TK — Team Kill",
+      wrong: ["DM — Death Match", "SK — Spawn Kill", "FD — Free Damage"],
+      explain: "Намеренное убийство союзника из одной фракции/группы — TK, Team Kill. Бан от 1 дня.",
       doc: "Общая терминология",
     },
     {
@@ -1630,9 +1819,9 @@
       topic: "Общая терминология",
       meta: "RP-ситуация • Терминология",
       question: "Игрок стоит на точке появления и убивает людей сразу в момент их возрождения. Что это и какое наказание?",
-      answer: "SK (Spawn Kill) — бан от 7 суток",
-      wrong: ["DM (Death Match) — бан от 1 дня", "DB (Drive By) — от 1 варна", "RK (Revenge Killing) — от 1 варна"],
-      explain: "Убийство игрока при его возрождении — SK (Spawn Kill), наказание: бан от 7 суток.",
+      answer: "SK — Spawn Kill, бан от 7 суток",
+      wrong: ["DM — Death Match, бан от 1 дня", "DB — Drive By, от 1 варна", "RK — Revenge Killing, от 1 варна"],
+      explain: "Убийство игрока при его возрождении — SK, Spawn Kill. Наказание: бан от 7 суток.",
       doc: "Общая терминология",
     },
     {
@@ -1640,9 +1829,9 @@
       topic: "Общая терминология",
       meta: "RP-ситуация • Терминология",
       question: "Как называется убийство с целью полной ликвидации личности персонажа в РП?",
-      answer: "RPK (Role Play Kill)",
-      wrong: ["TK (Team Kill)", "NLR (New Life Rule)", "FD (Free Damage)"],
-      explain: "RPK (Role Play Kill) — убийство с целью полной ликвидации личности персонажа.",
+      answer: "RPK — Role Play Kill",
+      wrong: ["TK — Team Kill", "NLR — New Life Rule", "FD — Free Damage"],
+      explain: "RPK — Role Play Kill, убийство с целью полной ликвидации личности персонажа.",
       doc: "Общая терминология",
     },
     {
@@ -1682,7 +1871,7 @@
       question: "Каким требованиям обязан соответствовать ник игрока на сервере?",
       answer: "Состоять из читаемого имени и фамилии с большой буквы",
       wrong: ["Любой игровой тег без фамилии", "Обязательно на английском с цифрами", "Должен совпадать с названием фракции"],
-      explain: "П. 1.05 Общих правил требует, чтобы ник состоял из имени и фамилии (с большой буквы, читаемый).",
+      explain: "П. 1.05 Общих правил требует, чтобы ник состоял из читаемого имени и фамилии с большой буквы.",
       doc: "Общие правила",
     },
     {
@@ -1722,7 +1911,7 @@
       question: "Игрок обманул новичка на квесте с монетами и присвоил деньги. Разрешено ли это как «РП-мошенничество»?",
       answer: "Запрещено",
       wrong: ["Разрешено, если в маске", "Разрешено ночью", "Разрешено в рамках мафии"],
-      explain: "П. 1.12 Общих правил прямо запрещает обманывать новичков (например, на квестах с монетами).",
+      explain: "П. 1.12 Общих правил прямо запрещает обманывать новичков, например на квестах с монетами.",
       doc: "Общие правила",
     },
     {
@@ -1732,7 +1921,7 @@
       question: "Игрок специально подъезжает к участку, сигналит, мешает работе сотрудников и нарывается на конфликт. Какой пункт нарушен?",
       answer: "Пункт 1.06 — провокация фракций",
       wrong: ["Пункт 1.02 — флуд в чат", "Пункт 1.08 — самооборона от ОПГ", "Пункт 1.11 — микрофон"],
-      explain: "П. 1.06 запрещает провоцировать фракции (нарываться на конфликт и мешать работе).",
+      explain: "П. 1.06 запрещает провоцировать фракции: нарываться на конфликт и мешать работе.",
       doc: "Общие правила",
     },
     {
@@ -1779,7 +1968,7 @@
 
   const QUIZ_TOPICS = [
     "Все",
-    "RP-ситуации (кейсы)",
+    "RP-ситуации",
     "Общие правила",
     "Общая терминология",
     "Уголовный Кодекс",
@@ -1801,7 +1990,7 @@
   function initQuizOptions() {
     const sel = $("quizCatSelect");
     sel.innerHTML = QUIZ_TOPICS
-      .filter((p) => p === "Все" || p === "RP-ситуации (кейсы)" || PAGES_BY_TITLE.has(p))
+      .filter((p) => p === "Все" || p === "RP-ситуации" || PAGES_BY_TITLE.has(p))
       .map((p) => `<option value="${esc(p)}">${esc(p)}</option>`)
       .join("");
     updateQuizBestLabel();
@@ -2012,7 +2201,7 @@
 
     // 1) Collect matching curated RP scenarios
     const scenarioMatches = QUIZ_SCENARIOS
-      .filter((s) => cat === "Все" || cat === "RP-ситуации (кейсы)" || s.topic === cat)
+      .filter((s) => cat === "Все" || cat === "RP-ситуации" || s.topic === cat)
       .map((s) => ({
         qid: s.id,
         meta: s.meta,
@@ -2024,7 +2213,7 @@
 
     // 2) Collect dynamic questions from rules.json
     const dynamicPool = [];
-    if (cat !== "RP-ситуации (кейсы)") {
+    if (cat !== "RP-ситуации") {
       const allRulesPool = DATA.rules.filter((r) => r.k && r.b && r.b.length >= 28 && r.b.length <= 360);
       const filteredRules = cat === "Все" ? allRulesPool : allRulesPool.filter((r) => r.p === cat);
       const byDoc = new Map();
@@ -2047,7 +2236,7 @@
 
     // Mix scenarios (~40%) and dynamic questions (~60%) evenly, prioritizing unseen IDs!
     let combined;
-    if (cat === "RP-ситуации (кейсы)") {
+    if (cat === "RP-ситуации") {
       combined = [...shuffle(scenarioMatches.filter((q) => !seenSet.has(q.qid))), ...shuffle(scenarioMatches.filter((q) => seenSet.has(q.qid)))];
     } else if (scenarioMatches.length && dynamicPool.length) {
       const freshSc = shuffle(scenarioMatches.filter((q) => !seenSet.has(q.qid)));
@@ -2161,7 +2350,7 @@
     $("quizRunPanel").style.display = "none";
     $("quizResultPanel").style.display = "block";
     $("quizResEmoji").textContent = emoji;
-    $("quizResScore").textContent = `${quizState.score} из ${total} (${pct}%)`;
+    $("quizResScore").textContent = `${quizState.score} из ${total} • ${pct}%`;
     $("quizResRank").textContent = rank;
 
     const mw = $("quizMistakesWrap");
@@ -2169,7 +2358,7 @@
       if (!quizState.mistakes.length) {
         mw.innerHTML = `<div style="text-align:center; color:var(--green); font-weight:700;">Ни одной ошибки — блестяще! 🎉</div>`;
       } else {
-        mw.innerHTML = `<div style="font-size:14px; font-weight:700; color:var(--accent); margin-bottom:10px;">Разбор ошибок (${quizState.mistakes.length}):</div>` +
+        mw.innerHTML = `<div style="font-size:14px; font-weight:700; color:var(--accent); margin-bottom:10px;">Разбор ошибок: ${quizState.mistakes.length}</div>` +
           quizState.mistakes
             .map(
               (m, idx) => `<div style="background:var(--bg-input); border:1px solid var(--border); border-radius:var(--radius-sm); padding:12px 14px; margin-bottom:10px;">
@@ -2269,7 +2458,12 @@
     if (currentView === "favorites") renderFavorites();
   }
 
-  function logoutAccount() {
+  async function logoutAccount() {
+    if (sb) {
+      try { await sb.auth.signOut(); } catch (_) {}
+      accounts = {};
+      applications = [];
+    }
     saveSessionId("");
     syncAdminFlag();
     state = loadState();
@@ -2277,7 +2471,7 @@
     buildSidebar();
     syncSettingsUI();
     renderHome();
-    toast("Ты вышел из аккаунта (режим Гражданский / Гость)");
+    toast("Ты вышел из аккаунта");
   }
 
   function renderSettingsAccounts() {
@@ -2292,16 +2486,22 @@
           <span style="font-size:15px; font-weight:800;">${esc(state.userName)}</span>
           <span class="fac-badge" style="color:${fac.color}; border-color:${fac.color}55;">${fac.icon} ${esc(fac.name)}${state.rank ? " • " + esc(state.rank) : ""}</span>
         </div>`
-      : `<div style="color:var(--text-muted); font-size:13px;">Сейчас активен гостевой режим (<strong>Гражданский</strong>). Войди или зарегистрируйся, чтобы подать заявку на фракцию и сохранять избранное.</div>`;
+      : `<div style="color:var(--text-muted); font-size:13px;">Сейчас активен гостевой режим со статусом <strong>Гражданский</strong>. Войди или зарегистрируйся, чтобы подать заявку на фракцию и сохранять избранное.</div>`;
 
-    // Чужие аккаунты и удаление скрыты от обычных игроков (только в Админ-панели!)
+    const stEl = $("accountStorageStatus");
+    if (stEl) {
+      stEl.textContent = sb ? "Аккаунт, избранное, заявки и скриншоты синхронизируются с облаком Supabase." : "";
+      stEl.style.display = sb ? "block" : "none";
+    }
+
+    // Чужие аккаунты и удаление скрыты от обычных игроков
     const wrap = $("savedAccountsWrap");
     if (!isAdmin) {
       wrap.innerHTML = "";
       return;
     }
     const cnt = Object.keys(accounts).length;
-    wrap.innerHTML = `<div style="font-size:12.5px; color:var(--accent);">🛡 Управление всей базой аккаунтов (${cnt} шт.), удаление, сброс паролей и блокировки доступны в <strong>Админ-панели</strong>.</div>`;
+    wrap.innerHTML = `<div style="font-size:12.5px; color:var(--accent);">🛡 Управление базой аккаунтов: ${cnt}, удаление, сброс паролей и блокировки доступны в <strong>Панели администратора</strong>.</div>`;
   }
 
   function renderApplyPanel() {
@@ -2326,12 +2526,12 @@
     if (latest.status === "pending") {
       badge.innerHTML = `<span class="app-status-badge app-status-pending">⏳ На рассмотрении</span>`;
       lastBox.innerHTML = `<div class="panel" style="padding:10px 12px; margin:0; background:var(--bg-input); border-left:3px solid var(--accent-line); font-size:12.5px;">
-        Твоя заявка в <strong>${esc(fac.name)} (${esc(latest.rank)})</strong> от ${esc(new Date(latest.createdAt).toLocaleString("ru-RU"))} ждёт проверки администратором. Ник Unturned: <strong>${esc(latest.unturnedNick)}</strong>.
+        Твоя заявка в <strong>${esc(fac.name)} • ${esc(latest.rank)}</strong> от ${esc(new Date(latest.createdAt).toLocaleString("ru-RU"))} ждёт проверки администратором. Ник Unturned: <strong>${esc(latest.unturnedNick)}</strong>.
       </div>`;
     } else if (latest.status === "approved") {
       badge.innerHTML = `<span class="app-status-badge app-status-approved">✅ Одобрено</span>`;
       lastBox.innerHTML = `<div class="panel" style="padding:10px 12px; margin:0; background:var(--green-soft); font-size:12.5px;">
-        Заявка в <strong>${esc(fac.name)} (${esc(latest.rank)})</strong> одобрена!${latest.adminNote ? ` Комментарий: ${esc(latest.adminNote)}` : ""}
+        Заявка в <strong>${esc(fac.name)} • ${esc(latest.rank)}</strong> одобрена!${latest.adminNote ? ` Комментарий: ${esc(latest.adminNote)}` : ""}
       </div>`;
     } else {
       badge.innerHTML = `<span class="app-status-badge app-status-rejected">❌ Отклонено</span>`;
@@ -2387,7 +2587,7 @@
               ${
                 a.status === "pending"
                   ? `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center;">
-                      <input class="text-ctrl" data-note-for="${esc(a.id)}" placeholder="Комментарий / причина (необязательно)" style="flex:1; min-width:190px;" />
+                      <input class="text-ctrl" data-note-for="${esc(a.id)}" placeholder="Комментарий или причина" style="flex:1; min-width:190px;" />
                       <button class="btn btn-sm btn-accent" data-approve="${esc(a.id)}">✅ Одобрить</button>
                       <button class="btn btn-sm btn-danger" data-reject="${esc(a.id)}">❌ Отклонить</button>
                     </div>`
@@ -2418,40 +2618,66 @@
       });
 
       listHost.querySelectorAll("[data-approve]").forEach((btn) => {
-        btn.addEventListener("click", () => {
+        btn.addEventListener("click", async () => {
           const id = btn.dataset.approve;
           const app = applications.find((x) => x.id === id);
           if (!app) return;
           const noteEl = listHost.querySelector(`[data-note-for="${CSS.escape(id)}"]`);
-          app.status = "approved";
-          app.adminNote = noteEl ? noteEl.value.trim() : "";
-          app.reviewedAt = Date.now();
-          if (accounts[app.accountId]) {
-            accounts[app.accountId].faction = app.faction;
-            accounts[app.accountId].rank = app.rank;
-            saveAccounts();
-            if (currentUserId === app.accountId) {
-              state = loadState();
+          const adminNote = noteEl ? noteEl.value.trim() : "";
+          if (sb) {
+            const { error: e1 } = await sb
+              .from("applications")
+              .update({ status: "approved", admin_note: adminNote, reviewed_at: new Date().toISOString() })
+              .eq("id", id);
+            if (e1) { toast(`Ошибка: ${e1.message}`); return; }
+            const { error: e2 } = await sb
+              .from("profiles")
+              .update({ faction: app.faction, rank: app.rank })
+              .eq("id", app.accountId);
+            if (e2) { toast(`Заявка одобрена, но ошибка обновления роли: ${e2.message}`); }
+            await sbLoadAdminData();
+            if (currentUserId === app.accountId) state = loadState();
+          } else {
+            app.status = "approved";
+            app.adminNote = adminNote;
+            app.reviewedAt = Date.now();
+            if (accounts[app.accountId]) {
+              accounts[app.accountId].faction = app.faction;
+              accounts[app.accountId].rank = app.rank;
+              saveAccounts();
+              if (currentUserId === app.accountId) {
+                state = loadState();
+              }
             }
+            saveApplications();
           }
-          saveApplications();
           buildSidebar();
           renderHome();
           renderAdminPanel();
-          toast(`Заявка ${app.accountNick} одобрена (${getFaction(app.faction).short} • ${app.rank}) ✓`);
+          toast(`Заявка ${app.accountNick} одобрена • ${getFaction(app.faction).short} • ${app.rank} ✓`);
         });
       });
 
       listHost.querySelectorAll("[data-reject]").forEach((btn) => {
-        btn.addEventListener("click", () => {
+        btn.addEventListener("click", async () => {
           const id = btn.dataset.reject;
           const app = applications.find((x) => x.id === id);
           if (!app) return;
           const noteEl = listHost.querySelector(`[data-note-for="${CSS.escape(id)}"]`);
-          app.status = "rejected";
-          app.adminNote = noteEl ? noteEl.value.trim() : "";
-          app.reviewedAt = Date.now();
-          saveApplications();
+          const adminNote = noteEl ? noteEl.value.trim() : "";
+          if (sb) {
+            const { error } = await sb
+              .from("applications")
+              .update({ status: "rejected", admin_note: adminNote, reviewed_at: new Date().toISOString() })
+              .eq("id", id);
+            if (error) { toast(`Ошибка: ${error.message}`); return; }
+            await sbLoadAdminData();
+          } else {
+            app.status = "rejected";
+            app.adminNote = adminNote;
+            app.reviewedAt = Date.now();
+            saveApplications();
+          }
           buildSidebar();
           renderAdminPanel();
           toast(`Заявка ${app.accountNick} отклонена`);
@@ -2459,9 +2685,20 @@
       });
 
       listHost.querySelectorAll("[data-del-app]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          applications = applications.filter((x) => x.id !== btn.dataset.delApp);
-          saveApplications();
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.delApp;
+          const app = applications.find((x) => x.id === id);
+          if (sb) {
+            if (app?.screenshotPath) {
+              await sb.storage.from(SB_BUCKET).remove([app.screenshotPath]).catch(() => {});
+            }
+            const { error } = await sb.from("applications").delete().eq("id", id);
+            if (error) { toast(`Ошибка удаления: ${error.message}`); return; }
+            await sbLoadAdminData();
+          } else {
+            applications = applications.filter((x) => x.id !== id);
+            saveApplications();
+          }
           buildSidebar();
           renderAdminPanel();
         });
@@ -2549,27 +2786,39 @@
       });
     });
     accHost.querySelectorAll("[data-adm-save]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         const id = btn.dataset.admSave;
         const fSel = accHost.querySelector(`[data-adm-fac="${CSS.escape(id)}"]`);
         const rSel = accHost.querySelector(`[data-adm-rank="${CSS.escape(id)}"]`);
-        accounts[id].faction = fSel.value || "civilian";
-        accounts[id].rank = accounts[id].faction === "civilian" ? "" : rSel.value;
-        saveAccounts();
+        const nextFac = fSel.value || "civilian";
+        const nextRank = nextFac === "civilian" ? "" : rSel.value;
+        if (sb) {
+          const { error } = await sb.from("profiles").update({ faction: nextFac, rank: nextRank }).eq("id", id);
+          if (error) { toast(`Ошибка: ${error.message}`); return; }
+          await sbLoadAdminData();
+        } else {
+          accounts[id].faction = nextFac;
+          accounts[id].rank = nextRank;
+          saveAccounts();
+        }
         if (currentUserId === id) state = loadState();
         buildSidebar();
         renderHome();
         renderAdminPanel();
-        toast(`Роль обновлена: ${accounts[id].nick} ✓`);
+        toast(`Роль обновлена: ${accounts[id]?.nick || ""} ✓`);
       });
     });
     accHost.querySelectorAll("[data-adm-resetpw]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const id = btn.dataset.admResetpw;
-        const newPw = prompt(`Новый пароль для «${accounts[id].nick}» (минимум 4 символа):`);
+        if (sb) {
+          toast("В облачном режиме сбрасывай пароль в Supabase Dashboard → Authentication → Users", 4200);
+          return;
+        }
+        const newPw = prompt(`Новый пароль для «${accounts[id].nick}», минимум 6 символов:`);
         if (newPw === null) return;
-        if (newPw.length < 4) {
-          toast("Пароль должен быть минимум 4 символа");
+        if (newPw.length < 6) {
+          toast("Пароль должен быть минимум 6 символов");
           return;
         }
         const salt = randomSalt();
@@ -2580,22 +2829,27 @@
       });
     });
     accHost.querySelectorAll("[data-adm-ban]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         const id = btn.dataset.admBan;
-        accounts[id].banned = !accounts[id].banned;
-        saveAccounts();
-        if (accounts[id].banned && currentUserId === id) {
-          saveSessionId("");
-          state = loadState();
-          buildSidebar();
-          renderHome();
+        const nextBanned = !accounts[id].banned;
+        if (sb) {
+          const { error } = await sb.from("profiles").update({ banned: nextBanned }).eq("id", id);
+          if (error) { toast(`Ошибка: ${error.message}`); return; }
+          await sbLoadAdminData();
+        } else {
+          accounts[id].banned = nextBanned;
+          saveAccounts();
+        }
+        if (nextBanned && currentUserId === id) {
+          await logoutAccount();
+          return;
         }
         renderAdminPanel();
-        toast(accounts[id].banned ? `Аккаунт «${accounts[id].nick}» заблокирован` : `Аккаунт «${accounts[id].nick}» разблокирован`);
+        toast(nextBanned ? `Аккаунт «${accounts[id]?.nick || ""}» заблокирован` : `Аккаунт «${accounts[id]?.nick || ""}» разблокирован`);
       });
     });
     accHost.querySelectorAll("[data-adm-del]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         const id = btn.dataset.admDel;
         if (accounts[id]?.isAdmin && id === currentUserId) {
           toast("Нельзя удалить собственный аккаунт администратора");
@@ -2603,10 +2857,16 @@
         }
         const name = accounts[id]?.nick || id;
         if (!confirm(`Удалить аккаунт «${name}» и все его заявки?`)) return;
-        delete accounts[id];
-        applications = applications.filter((a) => a.accountId !== id);
-        saveAccounts();
-        saveApplications();
+        if (sb) {
+          const { error } = await sb.rpc("admin_delete_user", { target_user_id: id });
+          if (error) { toast(`Ошибка удаления: ${error.message}`); return; }
+          await sbLoadAdminData();
+        } else {
+          delete accounts[id];
+          applications = applications.filter((a) => a.accountId !== id);
+          saveAccounts();
+          saveApplications();
+        }
         if (currentUserId === id) {
           saveSessionId("");
           state = loadState();
@@ -2687,6 +2947,28 @@
       e.preventDefault();
       const nick = $("loginNick").value.trim();
       const pass = $("loginPass").value;
+      if (sb) {
+        try {
+          const email = await nickToAuthEmail(nick);
+          const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+          if (error) {
+            showAuthError(error.message.includes("Invalid login") ? "Неверный ник или пароль." : error.message);
+            return;
+          }
+          await sbSyncSession();
+          if (!currentUserId) return;
+          $("loginPass").value = "";
+          closeAuthModal();
+          buildSidebar();
+          syncSettingsUI();
+          renderHome();
+          if (currentView === "favorites") renderFavorites();
+          toast(`С возвращением, ${state.userName}!`);
+        } catch (err) {
+          showAuthError(err.message || "Ошибка входа.");
+        }
+        return;
+      }
       const key = nick.toLowerCase();
       const acc = accounts[key];
       if (!acc) {
@@ -2708,7 +2990,7 @@
       toast(`С возвращением, ${acc.nick}!`);
     });
 
-    // Register submit (ALWAYS Civilian; faction & rank are granted by Admin via application!)
+    // Register submit — always Civilian; faction and rank are granted by Admin via application
     $("authRegForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const nick = $("regNick").value.trim();
@@ -2717,8 +2999,40 @@
         showAuthError("Ник должен быть минимум 2 символа.");
         return;
       }
-      if (pass.length < 4) {
-        showAuthError("Пароль должен быть минимум 4 символа.");
+      if (pass.length < 6) {
+        showAuthError("Пароль должен быть минимум 6 символов.");
+        return;
+      }
+      if (sb) {
+        try {
+          const email = await nickToAuthEmail(nick);
+          const { data, error } = await sb.auth.signUp({
+            email,
+            password: pass,
+            options: { data: { nick } },
+          });
+          if (error) {
+            showAuthError(
+              error.message.toLowerCase().includes("already registered")
+                ? "Такой ник уже зарегистрирован — войди во вкладке «Вход»."
+                : error.message
+            );
+            return;
+          }
+          if (!data?.session) {
+            showAuthError("Регистрация создана, но в Supabase включено подтверждение почты. Отключи Confirm email в Authentication → Providers → Email.");
+            return;
+          }
+          await sbSyncSession();
+          $("regPass").value = "";
+          closeAuthModal();
+          buildSidebar();
+          syncSettingsUI();
+          renderHome();
+          toast(`Аккаунт «${nick}» создан со статусом Гражданский! Подать заявку можно в Настройках.`);
+        } catch (err) {
+          showAuthError(err.message || "Ошибка регистрации.");
+        }
         return;
       }
       const key = nick.toLowerCase();
@@ -2748,7 +3062,7 @@
       $("regPass").value = "";
       closeAuthModal();
       activateAccount(key);
-      toast(`Аккаунт «${nick}» создан (Гражданский)! Подать заявку можно в Настройках.`);
+      toast(`Аккаунт «${nick}» создан со статусом Гражданский! Подать заявку можно в Настройках.`);
     });
 
     $("setUserFaction").addEventListener("change", (e) => {
@@ -2774,7 +3088,7 @@
       buildSidebar();
       renderSettingsAccounts();
       renderHome();
-      toast(`Профиль сохранён: ${newNick} (${getRoleDisplay()}) ✓`);
+      toast(`Профиль сохранён: ${newNick} • ${getRoleDisplay()} ✓`);
     });
 
     // Заявка на фракцию со скриншотом из Unturned
@@ -2798,7 +3112,7 @@
         pendingScreenshotDataUrl = dataUrl;
         $("applyShotPreviewImg").src = dataUrl;
         const kb = Math.round((dataUrl.length * 0.75) / 1024);
-        $("applyShotInfo").textContent = `${file.name} • сжато (~${kb} КБ)`;
+        $("applyShotInfo").textContent = `${file.name} • сжато, ${kb} КБ`;
         wrap.classList.add("show");
       } catch (err) {
         pendingScreenshotDataUrl = "";
@@ -2811,7 +3125,7 @@
         openLightbox([{ src: pendingScreenshotDataUrl, caption: "Предпросмотр скриншота ника в Unturned" }], 0);
       }
     });
-    $("factionApplyForm").addEventListener("submit", (e) => {
+    $("factionApplyForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!currentUserId || !accounts[currentUserId]) {
         openAuthModal("register");
@@ -2833,22 +3147,57 @@
         toast("Прикрепи скриншот ника в игре Unturned");
         return;
       }
-      applications.push({
-        id: `app_${Date.now()}_${Math.random().toString(16).slice(2, 6)}`,
-        accountId: currentUserId,
-        accountNick: accounts[currentUserId].nick,
-        unturnedNick,
-        faction,
-        rank,
-        comment,
-        screenshot: pendingScreenshotDataUrl,
-        status: "pending",
-        adminNote: "",
-        createdAt: Date.now(),
-      });
-      if (!saveApplications()) {
-        applications.pop();
-        return;
+      if (sb) {
+        try {
+          const blob = dataUrlToBlob(pendingScreenshotDataUrl);
+          const path = `${currentUserId}/${Date.now()}_${Math.random().toString(16).slice(2, 8)}.jpg`;
+          const { error: upErr } = await sb.storage.from(SB_BUCKET).upload(path, blob, {
+            contentType: "image/jpeg",
+            upsert: false,
+          });
+          if (upErr) {
+            toast(`Ошибка загрузки скриншота: ${upErr.message}`);
+            return;
+          }
+          const { error: insErr } = await sb.from("applications").insert({
+            user_id: currentUserId,
+            account_nick: accounts[currentUserId].nick,
+            unturned_nick: unturnedNick,
+            faction,
+            rank,
+            comment,
+            screenshot_path: path,
+            status: "pending",
+          });
+          if (insErr) {
+            await sb.storage.from(SB_BUCKET).remove([path]).catch(() => {});
+            toast(`Ошибка отправки заявки: ${insErr.message}`);
+            return;
+          }
+          if (isAdmin) await sbLoadAdminData();
+          else await sbLoadOwnApplications();
+        } catch (err) {
+          toast(`Ошибка отправки: ${err.message || err}`);
+          return;
+        }
+      } else {
+        applications.push({
+          id: `app_${Date.now()}_${Math.random().toString(16).slice(2, 6)}`,
+          accountId: currentUserId,
+          accountNick: accounts[currentUserId].nick,
+          unturnedNick,
+          faction,
+          rank,
+          comment,
+          screenshot: pendingScreenshotDataUrl,
+          status: "pending",
+          adminNote: "",
+          createdAt: Date.now(),
+        });
+        if (!saveApplications()) {
+          applications.pop();
+          return;
+        }
       }
       $("applyUnturnedNick").value = "";
       $("applyComment").value = "";
@@ -2875,7 +3224,7 @@
       const errEl = $("adminSetupError");
       errEl.classList.remove("show");
       if (nick.length < 2 || pass.length < 6) {
-        errEl.textContent = "Укажи логин (от 2 символов) и пароль (от 6 символов).";
+        errEl.textContent = "Укажи ник от 2 символов и пароль от 6 символов.";
         errEl.classList.add("show");
         return;
       }
@@ -2933,6 +3282,11 @@
     $("adminImportInput")?.addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
+      if (sb) {
+        toast("В облачном режиме импорт выполняется через Supabase Dashboard → Database", 4200);
+        e.target.value = "";
+        return;
+      }
       try {
         const data = JSON.parse(await file.text());
         if (data.accounts && typeof data.accounts === "object") {
@@ -3097,7 +3451,7 @@
     $("docFilterInput").addEventListener("input", (e) => renderDocRules(currentDocTitle, e.target.value));
     $("docCopyAllBtn").addEventListener("click", () => {
       const rules = DATA.rules.filter((r) => r.p === currentDocTitle);
-      const txt = rules.map((r) => `${r.k ? `[${r.k}] ` : ""}${r.t ? r.t + " — " : ""}${r.b}${r.n ? ` (Наказание: ${r.n})` : ""}`).join("\n\n");
+      const txt = rules.map((r) => `${r.k ? `[${r.k}] ` : ""}${r.t ? r.t + " — " : ""}${r.b}${r.n ? ` — Наказание: ${r.n}` : ""}`).join("\n\n");
       navigator.clipboard?.writeText(txt).then(() => toast("Документ скопирован"));
     });
 
@@ -3141,24 +3495,38 @@
       b.addEventListener("click", () => applyTheme(b.dataset.themePick));
     });
     $("resetLocalDataBtn").addEventListener("click", () => {
-      if (!confirm("Сбросить ВСЕ локальные данные сайта в этом браузере?\nБудут удалены избранное, история, заявки и ВСЕ аккаунты (включая администратора).")) {
+      const msg = sb
+        ? "Сбросить настройки интерфейса?\nБудут очищены тема, избранное и история поиска для текущего вида."
+        : "Сбросить настройки и данные сайта?\nБудут очищены избранное, история, заявки и сохранённые аккаунты.";
+      if (!confirm(msg)) {
         return;
       }
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(ACCOUNTS_KEY);
-      localStorage.removeItem(SESSION_KEY);
-      localStorage.removeItem(APPLICATIONS_KEY);
-      localStorage.removeItem(ADMIN_KEY);
-      localStorage.removeItem(ADMIN_SESSION_KEY);
-      accounts = {};
-      applications = [];
-      isAdmin = false;
-      currentUserId = "";
-      state = { ...DEFAULT_STATE };
+      if (sb) {
+        localStorage.removeItem(STORAGE_KEY);
+        state.theme = DEFAULT_STATE.theme;
+        state.favorites = [];
+        state.quizBest = {};
+        state.quizSeenIds = [];
+        state.searchLayout = "classic";
+        state.searchHistory = [];
+        saveState();
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(ACCOUNTS_KEY);
+        localStorage.removeItem(SESSION_KEY);
+        localStorage.removeItem(APPLICATIONS_KEY);
+        localStorage.removeItem(ADMIN_KEY);
+        localStorage.removeItem(ADMIN_SESSION_KEY);
+        accounts = {};
+        applications = [];
+        isAdmin = false;
+        currentUserId = "";
+        state = { ...DEFAULT_STATE };
+      }
       syncSettingsUI();
       buildSidebar();
       renderHome();
-      toast("Локальные данные, аккаунты и заявки сброшены");
+      toast("Настройки сброшены");
     });
   }
 
@@ -3179,6 +3547,9 @@
           if (badge) badge.innerHTML = `<img src="${esc(IMAGES.logo)}" alt="GSRP" />`;
         }
       }
+      if (sb) {
+        await sbSyncSession();
+      }
       buildIndex();
       populateSearchCats();
       populateFactionUI();
@@ -3190,18 +3561,22 @@
       renderHome();
       applySearchLayout(state.searchLayout || "classic");
       runSearchUI("");
-      // Скрытый вход для первичной настройки личного аккаунта администратора (?admin=setup)
+      // Скрытый вход для первичной настройки личного аккаунта администратора
       const params = new URLSearchParams(window.location.search);
       if (params.get("admin") === "setup") {
-        $("adminSetupModal").classList.add("open");
-        $("adminSetupModal").setAttribute("aria-hidden", "false");
+        if (sb) {
+          toast("Для Supabase выдай себе права администратора SQL-командой из supabase_schema.sql", 5000);
+        } else {
+          $("adminSetupModal").classList.add("open");
+          $("adminSetupModal").setAttribute("aria-hidden", "false");
+        }
         try {
           window.history.replaceState({}, document.title, window.location.pathname);
         } catch (_) {}
       }
     } catch (err) {
       $("loader").innerHTML = `<div style="color:#fca5a5; text-align:center; padding:24px;">
-        Ошибка загрузки базы правил: ${esc(err.message)}<br><small>Открой сайт через локальный сервер или GitHub Pages (не через file://).</small>
+        Ошибка загрузки базы правил: ${esc(err.message)}<br><small>Открой сайт через веб-сервер или GitHub Pages.</small>
       </div>`;
       return;
     }
