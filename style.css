@@ -657,7 +657,7 @@ body[data-btn-style="flat"] .btn-accent:hover {
 /* ==================== Home Dashboard Hub ==================== */
 .home-hub-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   gap: 14px;
   margin-bottom: 14px;
 }
@@ -665,7 +665,7 @@ body[data-btn-style="flat"] .btn-accent:hover {
 .home-creator-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   margin-bottom: 0;
 }
 .home-card-kicker-row {
@@ -761,12 +761,37 @@ body[data-btn-style="flat"] .btn-accent:hover {
   color: var(--text-dim);
 }
 .server-meta-line strong { color: var(--text-muted); }
+.home-meta-inline {
+  color: var(--text-dim);
+  font-size: 12.5px;
+}
+.home-subtle-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.home-footnote {
+  font-size: 12px;
+  color: var(--text-dim);
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  line-height: 1.45;
+  margin-top: auto;
+}
+.home-inline-link {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.home-inline-link:hover { text-decoration: underline; }
 .home-links-row {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
-  margin-top: auto;
-  padding-top: 4px;
 }
 .creator-head {
   display: flex;
