@@ -157,6 +157,7 @@
     byokUrl: "http://127.0.0.1:11435",
     providerConfigs: {},
     quizBest: {},
+    quizSeenIds: [],
   };
 
   let PUTER_MODELS = [
@@ -435,6 +436,7 @@
           byokUrl: state.byokUrl,
           providerConfigs: state.providerConfigs || {},
           quizBest: state.quizBest,
+          quizSeenIds: state.quizSeenIds || [],
         };
         saveAccounts();
       } else {
@@ -1942,22 +1944,275 @@
     rec.start();
   }
 
-  // Quiz Engine
+  // Quiz Engine v2: Anti-spoiler, 6 question types, authentic RP scenarios, anti-repeat memory
+  const QUIZ_SCENARIOS = [
+    {
+      id: "sc_dm",
+      topic: "Общая терминология",
+      meta: "RP-ситуация • Терминология",
+      question: "Игрок без какой-либо РП-причины и диалога открыл огонь и убил другого игрока. Как называется это нарушение?",
+      answer: "DM (Death Match)",
+      wrong: ["FD (Free Damage)", "DB (Drive By)", "PG (Power Gaming)"],
+      explain: "Убийство без РП-причины — DM (Death Match). Наказание: от 1 варна, бан от 1 дня.",
+      doc: "Общая терминология",
+    },
+    {
+      id: "sc_fd",
+      topic: "Общая терминология",
+      meta: "RP-ситуация • Терминология",
+      question: "Игрок просто так нанёс несколько ударов прохожему и оставил его живым с половиной здоровья. Что он нарушил?",
+      answer: "FD (Free Damage)",
+      wrong: ["DM (Death Match)", "TK (Team Kill)", "SK (Spawn Kill)"],
+      explain: "Нанесение урона без РП-причины (без убийства) — FD (Free Damage). Наказание: от 1 варна.",
+      doc: "Общая терминология",
+    },
+    {
+      id: "sc_db",
+      topic: "Общая терминология",
+      meta: "RP-ситуация • Терминология",
+      question: "Водитель специально разогнался и переехал пешехода на тротуаре автомобилем. Какой это термин?",
+      answer: "DB (Drive By)",
+      wrong: ["BH (Bunny Hop)", "RK (Revenge Killing)", "MG (Meta Gaming)"],
+      explain: "Намеренный наезд транспортом на игрока — DB (Drive By). Наказание: от 1 варна.",
+      doc: "Общая терминология",
+    },
+    {
+      id: "sc_mg",
+      topic: "Общая терминология",
+      meta: "RP-ситуация • Терминология",
+      question: "Друг в Discord подсказал игроку, где прячется его цель, и игрок сразу приехал туда в игре. Что это за нарушение?",
+      answer: "MG (Meta Gaming)",
+      wrong: ["PG (Power Gaming)", "NLR (New Life Rule)", "NRP (Non Role Play)"],
+      explain: "Использование внеигровой (NRP) информации в РП-процессе — MG (Meta Gaming).",
+      doc: "Общая терминология",
+    },
+    {
+      id: "sc_pg",
+      topic: "Общая терминология",
+      meta: "RP-ситуация • Терминология",
+      question: "Безоружный гражданский бросился с кулаками сразу на троих вооружённых бойцов. Какой это термин?",
+      answer: "PG (Power Gaming)",
+      wrong: ["DM (Death Match)", "SK (Spawn Kill)", "BH (Bunny Hop)"],
+      explain: "Изображение героя / нереалистичное поведение (например, драка 1 vs 3) — PG (Power Gaming). Бан от 1 дня.",
+      doc: "Общая терминология",
+    },
+    {
+      id: "sc_nlr",
+      topic: "Общая терминология",
+      meta: "RP-ситуация • Терминология",
+      question: "Сколько минут событий обязан забыть персонаж после смерти согласно правилу новой жизни?",
+      answer: "30 минут",
+      wrong: ["5 минут", "10 минут", "60 минут"],
+      explain: "По NLR (New Life Rule) после смерти вы забываете всё, что произошло в течение последних 30 минут.",
+      doc: "Общая терминология",
+    },
+    {
+      id: "sc_rk",
+      topic: "Общая терминология",
+      meta: "RP-ситуация • Терминология",
+      question: "Игрок умер в перестрелке и сразу после возрождения побежал обратно на место гибели, чтобы помочь союзникам и забрать вещи. Что это?",
+      answer: "RK (Revenge Killing)",
+      wrong: ["SK (Spawn Kill)", "RPK (Role Play Kill)", "FD (Free Damage)"],
+      explain: "Возвращение на место смерти ради помощи союзникам или возврата вещей — RK (Revenge Killing).",
+      doc: "Общая терминология",
+    },
+    {
+      id: "sc_bh",
+      topic: "Общая терминология",
+      meta: "RP-ситуация • Терминология",
+      question: "Игрок передвигается по городу постоянными прыжками и стрейфами для ускорения бега. Какое это нарушение?",
+      answer: "BH (Bunny Hop)",
+      wrong: ["PG (Power Gaming)", "DB (Drive By)", "MG (Meta Gaming)"],
+      explain: "NRP-бег с постоянными прыжками и стрейфами — BH (Bunny Hop). Наказание: от 1 варна.",
+      doc: "Общая терминология",
+    },
+    {
+      id: "sc_tk",
+      topic: "Общая терминология",
+      meta: "RP-ситуация • Терминология",
+      question: "Боец намеренно застрелил напарника из своей же фракции/группы. Как называется это нарушение?",
+      answer: "TK (Team Kill)",
+      wrong: ["DM (Death Match)", "SK (Spawn Kill)", "FD (Free Damage)"],
+      explain: "Намеренное убийство союзника из одной фракции/группы — TK (Team Kill). Бан от 1 дня.",
+      doc: "Общая терминология",
+    },
+    {
+      id: "sc_sk",
+      topic: "Общая терминология",
+      meta: "RP-ситуация • Терминология",
+      question: "Игрок стоит на точке появления и убивает людей сразу в момент их возрождения. Что это и какое наказание?",
+      answer: "SK (Spawn Kill) — бан от 7 суток",
+      wrong: ["DM — бан от 1 дня", "DB — от 1 варна", "RK — предупреждение"],
+      explain: "Убийство игрока при его возрождении — SK (Spawn Kill), наказание: бан от 7 суток.",
+      doc: "Общая терминология",
+    },
+    {
+      id: "sc_rpk",
+      topic: "Общая терминология",
+      meta: "RP-ситуация • Терминология",
+      question: "Как называется убийство с целью полной ликвидации личности персонажа в РП?",
+      answer: "RPK (Role Play Kill)",
+      wrong: ["TK (Team Kill)", "NLR (New Life Rule)", "FD (Free Damage)"],
+      explain: "RPK (Role Play Kill) — убийство с целью полной ликвидации личности персонажа.",
+      doc: "Общая терминология",
+    },
+    {
+      id: "sc_selfdef_gov",
+      topic: "Общая терминология",
+      meta: "RP-ситуация • Самооборона",
+      question: "Гражданский пытается «самообороняться» с оружием против сотрудников гос. фракций. Разрешено ли это?",
+      answer: "Запрещено",
+      wrong: ["Разрешено всегда", "Разрешено только в городе", "Разрешено, если вас двое"],
+      explain: "Правилами общей терминологии запрещено самообороняться от сотрудников государственных фракций.",
+      doc: "Общая терминология",
+    },
+    {
+      id: "sc_rob_time",
+      topic: "Общие правила",
+      meta: "RP-ситуация • Ограбления",
+      question: "Когда и кому разрешено грабить игроков по Общим правилам?",
+      answer: "Только мафии в красных зонах ночью, пока горят фонари",
+      wrong: ["Любому игроку в любое время в городе", "Только днём возле полицейского участка", "Только гражданским при наличии пистолета"],
+      explain: "Согласно п. 1.09 грабить разрешено только мафии в красных зонах ночью, пока горят фонари.",
+      doc: "Общие правила",
+    },
+    {
+      id: "sc_leave_rp",
+      topic: "Общие правила",
+      meta: "RP-ситуация • Общие правила",
+      question: "Игрок вышел из сервера прямо во время RP/NonRP разборок. Какой пункт Общих правил нарушен?",
+      answer: "Пункт 1.10",
+      wrong: ["Пункт 1.01", "Пункт 1.05", "Пункт 1.12"],
+      explain: "П. 1.10 Общих правил запрещает выходить из игры во время rp/nonrp разборок.",
+      doc: "Общие правила",
+    },
+    {
+      id: "sc_nick",
+      topic: "Общие правила",
+      meta: "RP-ситуация • Никнейм",
+      question: "Каким требованиям обязан соответствовать ник игрока на сервере?",
+      answer: "Состоять из читаемого имени и фамилии с большой буквы",
+      wrong: ["Любой игровой тег без фамилии", "Обязательно на английском с цифрами", "Должен совпадать с названием фракции"],
+      explain: "П. 1.05 Общих правил требует, чтобы ник состоял из имени и фамилии (с большой буквы, читаемый).",
+      doc: "Общие правила",
+    },
+    {
+      id: "sc_mic",
+      topic: "Общие правила",
+      meta: "RP-ситуация • Микрофон",
+      question: "Игрок включает в голосовой чат громкую музыку и неприятные звуки через саундпад. Это разрешено?",
+      answer: "Запрещено (нарушение п. 1.11)",
+      wrong: ["Разрешено в красных зонах", "Разрешено, если это РП-радио", "Разрешено только лидерам"],
+      explain: "П. 1.11 разрешает использовать микрофон только для общения; неприятные звуки запрещены.",
+      doc: "Общие правила",
+    },
+    {
+      id: "sc_frac_items",
+      topic: "Общие правила",
+      meta: "RP-ситуация • Фракционные вещи",
+      question: "Гражданский подобрал и носит с собой форму/экипировку, принадлежащую государственной фракции. Можно ли это?",
+      answer: "Запрещено (п. 1.07)",
+      wrong: ["Разрешено, если купил у игрока", "Разрешено вне зелёной зоны", "Разрешено до первого предупреждения"],
+      explain: "П. 1.07 Общих правил запрещает иметь вещи фракционных игроков.",
+      doc: "Общие правила",
+    },
+    {
+      id: "sc_admin_call",
+      topic: "Общие правила",
+      meta: "RP-ситуация • Администрация",
+      question: "Игрок зовёт администрацию в чат просто поболтать без нарушения и важного повода. Что это нарушает?",
+      answer: "Пункт 1.04 — обращение к администрации без веской причины",
+      wrong: ["Пункт 1.01 — цвет кожи", "Пункт 1.09 — правила ограблений", "Пункт 1.12 — обман новичков"],
+      explain: "По п. 1.04 обращаться к администрации без веской причины запрещено — писать только по важному делу.",
+      doc: "Общие правила",
+    },
+    {
+      id: "sc_scam_newbie",
+      topic: "Общие правила",
+      meta: "RP-ситуация • Обман",
+      question: "Игрок обманул новичка на квесте с монетами и присвоил деньги. Разрешено ли это как «РП-мошенничество»?",
+      answer: "Запрещено (п. 1.12)",
+      wrong: ["Разрешено, если в маске", "Разрешено ночью", "Разрешено в рамках мафии"],
+      explain: "П. 1.12 Общих правил прямо запрещает обманывать новичков (например, на квестах с монетами).",
+      doc: "Общие правила",
+    },
+    {
+      id: "sc_provoke",
+      topic: "Общие правила",
+      meta: "RP-ситуация • Поведение",
+      question: "Игрок специально подъезжает к участку, сигналит, мешает работе сотрудников и нарывается на конфликт. Какой пункт нарушен?",
+      answer: "Пункт 1.06 — провокация фракций",
+      wrong: ["Пункт 1.02 — флуд в чат", "Пункт 1.08 — самооборона от ОПГ", "Пункт 1.11 — микрофон"],
+      explain: "П. 1.06 запрещает провоцировать фракции (нарываться на конфликт и мешать работе).",
+      doc: "Общие правила",
+    },
+    {
+      id: "sc_air_zone",
+      topic: 'Закон "О закрытых и охраняемых территориях"',
+      meta: "RP-ситуация • Закрытые территории",
+      question: "Разрешены ли полёты над закрытой территорией PPD и SWAT без разрешения?",
+      answer: "Запрещены",
+      wrong: ["Разрешены на любой высоте", "Разрешены только на вертолёте", "Разрешены ночью"],
+      explain: "Согласно п. 2.2 Закона о закрытых и охраняемых территориях полёты над закрытой территорией PPD и SWAT запрещены.",
+      doc: 'Закон "О закрытых и охраняемых территориях"',
+    },
+    {
+      id: "sc_skin",
+      topic: "Общие правила",
+      meta: "RP-ситуация • Внешность",
+      question: "Игрок создал персонажа с кислотно-зелёной кожей. Нарушает ли это Общие правила?",
+      answer: "Да, нарушает п. 1.01 (кожа должна быть естественного цвета)",
+      wrong: ["Нет, это свободный RP-образ", "Только в государственных фракциях", "Только во время красного кода"],
+      explain: "П. 1.01 Общих правил требует, чтобы кожа персонажа была естественного цвета.",
+      doc: "Общие правила",
+    },
+    {
+      id: "sc_chat_mg",
+      topic: "Общие правила",
+      meta: "RP-ситуация • Чат",
+      question: "Что запрещено делать во всех чатах согласно п. 1.02 Общих правил?",
+      answer: "Флудить, злоупотреблять КАПСОМ и писать MG-информацию",
+      wrong: ["Писать на русском языке", "Общаться с полицией", "Задавать вопросы о квестах"],
+      explain: "П. 1.02 запрещает флуд, злоупотребление КАПСОМ и MG-информацию во всех чатах.",
+      doc: "Общие правила",
+    },
+    {
+      id: "sc_weapon_opg",
+      topic: "Общие правила",
+      meta: "RP-ситуация • Оружие",
+      question: "В каком случае гражданским разрешено использовать оружие по п. 1.08 Общих правил?",
+      answer: "Против ОПГ в качестве самообороны",
+      wrong: ["В перестрелке с полицией", "Для ограбления прохожих днём", "Для участия в захвате территории мафии"],
+      explain: "П. 1.08 разрешает использовать оружие против ОПГ в качестве самообороны.",
+      doc: "Общие правила",
+    },
+  ];
+
+  const QUIZ_TOPICS = [
+    "Все",
+    "RP-ситуации (кейсы)",
+    "Общие правила",
+    "Общая терминология",
+    "Уголовный Кодекс",
+    "Административный Кодекс",
+    "Процессуальный Кодекс",
+    "Дорожный Кодекс",
+    "Устав Полиции/SWAT",
+    "Правила Полиции",
+    "Правила SWAT",
+    "Правила Гвардии",
+    "Правила Медиков",
+    "Устав Охраны",
+    "Правила Мафии",
+    "Банки/Капты/Аирдропы/PVP",
+    "Рейды/обыски",
+    'Закон "О закрытых и охраняемых территориях"',
+  ];
+
   function initQuizOptions() {
     const sel = $("quizCatSelect");
-    const preferred = [
-      "Все",
-      "Общие правила",
-      "Общая терминология",
-      "Уголовный Кодекс",
-      "Административный Кодекс",
-      "Процессуальный Кодекс",
-      "Дорожный Кодекс",
-      "Правила Полиции",
-      "Правила Мафии",
-    ];
-    sel.innerHTML = preferred
-      .filter((p) => p === "Все" || PAGES_BY_TITLE.has(p))
+    sel.innerHTML = QUIZ_TOPICS
+      .filter((p) => p === "Все" || p === "RP-ситуации (кейсы)" || PAGES_BY_TITLE.has(p))
       .map((p) => `<option value="${esc(p)}">${esc(p)}</option>`)
       .join("");
     updateQuizBestLabel();
@@ -1980,53 +2235,255 @@
     return a;
   }
 
-  function startQuiz() {
-    const cat = $("quizCatSelect").value || "Все";
-    const count = Number($("quizCountSelect").value || 10);
-    const pool = DATA.rules.filter((r) => {
-      if (cat !== "Все" && r.p !== cat) return false;
-      return r.k && r.b && r.b.length >= 25 && r.b.length <= 280;
-    });
-    if (pool.length < 4) {
-      toast("Недостаточно вопросов в этой теме");
-      return;
-    }
+  function escapeRegExp(s) {
+    return String(s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
 
-    const chosen = shuffle(pool).slice(0, Math.min(count, pool.length));
-    const questions = chosen.map((target) => {
-      const useSanctionQ = target.n && target.n.length >= 5 && Math.random() < 0.35;
-      if (useSanctionQ) {
-        const samePun = new Set([normalizeText(target.n)]);
-        const wrong = shuffle(pool.filter((r) => r.n && !samePun.has(normalizeText(r.n)))).slice(0, 3);
-        if (wrong.length === 3) {
-          const opts = shuffle([
-            { label: target.n, correct: true },
-            ...wrong.map((w) => ({ label: w.n, correct: false })),
-          ]);
+  function scrubRulePrompt(rule, { hideCode = true, hidePun = true, hideTermName = false } = {}) {
+    let text = String(rule.b || "").trim();
+    // Strip leading "1.05.", "Пункт 1.05 —", "ст. 6.2 ч. 1", "t1.", "m2.14"
+    text = text.replace(/^(?:пункт|статья|ст\.?|п\.?)\s*\d+(?:\.\d+)*(?:\s*ч\.?\s*\d+)?[\s.:—–-]*/i, "");
+    text = text.replace(/^[a-z]{1,4}\d+(?:\.\d+)*[\s.:—–-]+/i, "");
+    text = text.replace(/^\d+(?:\.\d+)+[\s.:—–-]+/, "");
+    // Strip leading "DM (Death Match) —" or "RPK —"
+    if (hideTermName || (rule.p === "Общая терминология" && rule.k)) {
+      text = text.replace(/^[A-ZА-Я]{2,6}\s*(?:\([^)]+\))?\s*[—–-]\s*/i, "");
+    }
+    // Strip trailing inline punishments like "(бан от 1 дня)" or "(от 1 варна)"
+    if (hidePun) {
+      text = text.replace(/\s*\([^)]*(?:варн|бан|кик|деморган|мут|лишени|штраф|выговор|сут|час|дн)[^)]*\)\s*[;.]?$/gi, "");
+      text = text.replace(/\s*наказание\s*:.*$/i, "");
+      text = text.replace(/\s*санкци[яи]\s*:.*$/i, "");
+    }
+    // Mask any leftover explicit code or term abbreviation
+    if (hideCode && rule.k && rule.k.length >= 2) {
+      const codeRe = new RegExp(`(^|[^a-zа-яё0-9_])${escapeRegExp(rule.k)}(?=$|[^a-zа-яё0-9_])`, "gi");
+      text = text.replace(codeRe, "$1[…]");
+    }
+    text = text.replace(/\s+/g, " ").replace(/[;]+$/, "").trim();
+    if (text.length > 260) text = text.slice(0, 260).replace(/\s+\S*$/, "") + "…";
+    // Capitalize first letter nicely
+    if (text) text = text.charAt(0).toUpperCase() + text.slice(1);
+    return text;
+  }
+
+  function hasOptionCollision(prompt, answerLabel) {
+    const pn = normalizeText(prompt);
+    const an = normalizeText(answerLabel).replace(/^\[|\]$/g, "").trim();
+    if (!an || an.length < 3) return false;
+    // Ignore generic short words like "пункт"
+    if (an.length >= 4 && pn.includes(an)) return true;
+    return false;
+  }
+
+  function pickUniqueDistractors(candidates, excludeNorms, labelFn, needed = 3) {
+    const out = [];
+    const seen = new Set(excludeNorms);
+    for (const c of shuffle(candidates)) {
+      const lbl = String(labelFn(c) || "").trim();
+      const norm = normalizeText(lbl);
+      if (!lbl || seen.has(norm)) continue;
+      seen.add(norm);
+      out.push(lbl);
+      if (out.length >= needed) break;
+    }
+    return out;
+  }
+
+  function buildDynamicQuestion(target, sameDocPool, allPool) {
+    const cleanBody = scrubRulePrompt(target, { hideCode: true, hidePun: true, hideTermName: true });
+    if (!cleanBody || cleanBody.length < 22) return null;
+
+    const types = [];
+    if (target.p === "Общая терминология" && /^[A-Z]{2,5}$/.test(target.k || "")) {
+      types.push("term", "term");
+    }
+    if (target.n && target.n.length >= 6) types.push("punishment");
+    if (target.k && target.k.length >= 2 && sameDocPool.length >= 5) types.push("code", "reverse");
+    if (/\b(?:запрещено|запрещается|разрешено|разрешается)\b/i.test(cleanBody)) types.push("allow_deny");
+
+    for (const qtype of shuffle(types)) {
+      // 1) Угадай RP-термин (без спойлера самого названия!)
+      if (qtype === "term") {
+        const termPool = allPool.filter((r) => r.p === "Общая терминология" && /^[A-Z]{2,5}$/.test(r.k || "") && r.u !== target.u);
+        const ansLabel = target.t && target.t.length < 40 ? target.t : target.k;
+        if (hasOptionCollision(cleanBody, target.k) || hasOptionCollision(cleanBody, ansLabel)) continue;
+        const wrongs = pickUniqueDistractors(
+          termPool,
+          [normalizeText(ansLabel), normalizeText(target.k)],
+          (r) => (r.t && r.t.length < 40 ? r.t : r.k),
+          3
+        );
+        if (wrongs.length === 3) {
           return {
-            meta: `${target.p} • [${target.k}]`,
-            question: `Какое наказание предусмотрено за: «${target.b.slice(0, 180)}»?`,
-            options: opts,
-            explain: `[${target.k}] (${target.p}) — ${target.n}`,
+            qid: `term:${target.u}`,
+            meta: "Угадай термин RP",
+            question: `Какому RP-термину соответствует определение:\n«${cleanBody}»?`,
+            options: shuffle([{ label: ansLabel, correct: true }, ...wrongs.map((l) => ({ label: l, correct: false }))]),
+            explain: `${ansLabel} — ${cleanBody}${target.n ? ` • Наказание: ${target.n}` : ""}`,
             rule: target,
           };
         }
       }
-      const wrong = shuffle(pool.filter((r) => r.u !== target.u && r.k !== target.k)).slice(0, 3);
-      const opts = shuffle([
-        { label: `[${target.k}] ${target.t ? target.t : target.p}`, correct: true },
-        ...wrong.map((w) => ({ label: `[${w.k}] ${w.t ? w.t : w.p}`, correct: false })),
-      ]);
-      return {
-        meta: target.p,
-        question: `Какому пункту / термину соответствует описание:\n«${target.b.slice(0, 220)}»?`,
-        options: opts,
-        explain: `Верный пункт: [${target.k}] (${target.p})${target.n ? ` • Наказание: ${target.n}` : ""}`,
-        rule: target,
-      };
-    });
 
-    quizState = { cat, questions, idx: 0, score: 0, answered: false };
+      // 2) Угадай наказание (без кода и без наказания в вопросе!)
+      if (qtype === "punishment") {
+        const ansPun = target.n.trim();
+        if (hasOptionCollision(cleanBody, ansPun)) continue;
+        const punPool = allPool.filter((r) => r.n && r.n.length >= 5 && normalizeText(r.n) !== normalizeText(ansPun));
+        const wrongs = pickUniqueDistractors(punPool, [normalizeText(ansPun)], (r) => r.n.trim(), 3);
+        if (wrongs.length === 3) {
+          return {
+            qid: `pun:${target.u}`,
+            meta: `Какое наказание • ${target.p}`,
+            question: `Какое наказание предусмотрено за нарушение:\n«${cleanBody}»?`,
+            options: shuffle([{ label: ansPun, correct: true }, ...wrongs.map((l) => ({ label: l, correct: false }))]),
+            explain: `[${target.k}] (${target.p}) — ${ansPun}`,
+            rule: target,
+          };
+        }
+      }
+
+      // 3) Разрешено или запрещено? (маскируем сам глагол)
+      if (qtype === "allow_deny") {
+        const isDeny = /\b(?:запрещено|запрещается)\b/i.test(cleanBody);
+        const masked = cleanBody.replace(/\b(?:запрещено|запрещается|разрешено|разрешается)\b/gi, "[ … ]");
+        if (masked === cleanBody || masked.length < 22) continue;
+        const ans = isDeny ? "Запрещено" : "Разрешено";
+        const other = isDeny ? "Разрешено" : "Запрещено";
+        return {
+          qid: `ad:${target.u}`,
+          meta: `Разрешено или запрещено • ${target.p}`,
+          question: `Определи пропуск в правиле:\n«${masked}»`,
+          options: shuffle([
+            { label: ans, correct: true },
+            { label: other, correct: false },
+            { label: "Не регулируется правилами", correct: false },
+            { label: "Зависит только от решения игрока", correct: false },
+          ]),
+          explain: `Верно: «${ans}». [${target.k}] ${target.p}${target.n ? ` • Наказание: ${target.n}` : ""}`,
+          rule: target,
+        };
+      }
+
+      // 4) Угадай номер пункта (все 4 варианта из ОДНОГО документа, без кода в тексте!)
+      if (qtype === "code") {
+        const ansCode = target.k.trim();
+        if (hasOptionCollision(cleanBody, ansCode)) continue;
+        const wrongs = pickUniqueDistractors(
+          sameDocPool.filter((r) => r.u !== target.u && r.k),
+          [normalizeText(ansCode)],
+          (r) => r.k.trim(),
+          3
+        );
+        if (wrongs.length === 3) {
+          return {
+            qid: `code:${target.u}`,
+            meta: `Найди номер пункта • ${target.p}`,
+            question: `Какой пункт/статья в документе «${target.p}» гласит:\n«${cleanBody}»?`,
+            options: shuffle([{ label: ansCode, correct: true }, ...wrongs.map((l) => ({ label: l, correct: false }))]),
+            explain: `Верный пункт: [${ansCode}] (${target.p})${target.n ? ` • Наказание: ${target.n}` : ""}`,
+            rule: target,
+          };
+        }
+      }
+
+      // 5) Обратный вопрос: дан код пункта → выбери правильную суть (без кодов в вариантах!)
+      if (qtype === "reverse") {
+        const shortAns = cleanBody.length > 130 ? cleanBody.slice(0, 130).replace(/\s+\S*$/, "") + "…" : cleanBody;
+        const wrongs = pickUniqueDistractors(
+          sameDocPool.filter((r) => r.u !== target.u && r.b && r.b.length >= 25),
+          [normalizeText(shortAns)],
+          (r) => {
+            const c = scrubRulePrompt(r, { hideCode: true, hidePun: true, hideTermName: true });
+            return c.length > 130 ? c.slice(0, 130).replace(/\s+\S*$/, "") + "…" : c;
+          },
+          3
+        );
+        if (wrongs.length === 3) {
+          return {
+            qid: `rev:${target.u}`,
+            meta: `Обратный вопрос • ${target.p}`,
+            question: `Что устанавливает пункт [${target.k}] в документе «${target.p}»?`,
+            options: shuffle([{ label: shortAns, correct: true }, ...wrongs.map((l) => ({ label: l, correct: false }))]),
+            explain: `[${target.k}] (${target.p}) — ${cleanBody}`,
+            rule: target,
+          };
+        }
+      }
+    }
+    return null;
+  }
+
+  function startQuiz() {
+    const cat = $("quizCatSelect").value || "Все";
+    const count = Number($("quizCountSelect").value || 10);
+    const seenArr = Array.isArray(state.quizSeenIds) ? state.quizSeenIds : [];
+    const seenSet = new Set(seenArr);
+
+    // 1) Collect matching curated RP scenarios
+    const scenarioMatches = QUIZ_SCENARIOS
+      .filter((s) => cat === "Все" || cat === "RP-ситуации (кейсы)" || s.topic === cat)
+      .map((s) => ({
+        qid: s.id,
+        meta: s.meta,
+        question: s.question,
+        options: shuffle([{ label: s.answer, correct: true }, ...s.wrong.map((w) => ({ label: w, correct: false }))]),
+        explain: s.explain,
+        rule: { p: s.doc, u: "", k: "" },
+      }));
+
+    // 2) Collect dynamic questions from rules.json
+    const dynamicPool = [];
+    if (cat !== "RP-ситуации (кейсы)") {
+      const allRulesPool = DATA.rules.filter((r) => r.k && r.b && r.b.length >= 28 && r.b.length <= 360);
+      const filteredRules = cat === "Все" ? allRulesPool : allRulesPool.filter((r) => r.p === cat);
+      const byDoc = new Map();
+      for (const r of allRulesPool) {
+        if (!byDoc.has(r.p)) byDoc.set(r.p, []);
+        byDoc.get(r.p).push(r);
+      }
+
+      // Prioritize unseen rules first so every attempt feels fresh!
+      const unseen = shuffle(filteredRules.filter((r) => !seenSet.has(r.u)));
+      const seen = shuffle(filteredRules.filter((r) => seenSet.has(r.u)));
+      const ordered = [...unseen, ...seen];
+
+      for (const r of ordered) {
+        if (dynamicPool.length >= count * 2) break;
+        const q = buildDynamicQuestion(r, byDoc.get(r.p) || filteredRules, allRulesPool);
+        if (q) dynamicPool.push(q);
+      }
+    }
+
+    // Mix scenarios + dynamic questions, putting unseen IDs first!
+    const allCandidates = [...scenarioMatches, ...dynamicPool];
+    const freshCands = shuffle(allCandidates.filter((q) => !seenSet.has(q.qid)));
+    const oldCands = shuffle(allCandidates.filter((q) => seenSet.has(q.qid)));
+    const combined = [...freshCands, ...oldCands];
+
+    // Deduplicate by prompt text
+    const finalQs = [];
+    const usedPrompts = new Set();
+    for (const q of combined) {
+      const pk = normalizeText(q.question);
+      if (usedPrompts.has(pk)) continue;
+      usedPrompts.add(pk);
+      finalQs.push(q);
+      if (finalQs.length >= count) break;
+    }
+
+    if (finalQs.length < 3) {
+      toast("Недостаточно вопросов в этой теме");
+      return;
+    }
+
+    // Save seen IDs (keep last 80 so future attempts always pick new ones)
+    const nextSeen = [...new Set([...finalQs.map((q) => q.qid), ...finalQs.map((q) => q.rule?.u).filter(Boolean), ...seenArr])].slice(0, 80);
+    state.quizSeenIds = nextSeen;
+    saveState();
+
+    quizState = { cat, questions: shuffle(finalQs), idx: 0, score: 0, answered: false, mistakes: [] };
     $("quizSetupPanel").style.display = "none";
     $("quizResultPanel").style.display = "none";
     $("quizRunPanel").style.display = "block";
@@ -2046,8 +2503,9 @@
     $("quizNextBtn").style.display = "none";
 
     const host = $("quizOptions");
+    const letters = ["A", "B", "C", "D"];
     host.innerHTML = q.options
-      .map((opt, i) => `<button class="quiz-opt" data-opt="${i}">${esc(opt.label)}</button>`)
+      .map((opt, i) => `<button class="quiz-opt" data-opt="${i}"><strong style="color:var(--accent); margin-right:6px;">${letters[i] || i + 1}.</strong>${esc(opt.label)}</button>`)
       .join("");
     host.querySelectorAll(".quiz-opt").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -2055,7 +2513,19 @@
         quizState.answered = true;
         const pick = Number(btn.dataset.opt);
         const isOk = q.options[pick].correct;
-        if (isOk) quizState.score++;
+        const rightOpt = q.options.find((o) => o.correct);
+        if (isOk) {
+          quizState.score++;
+        } else {
+          quizState.mistakes.push({
+            question: q.question,
+            picked: q.options[pick].label,
+            correct: rightOpt?.label || "",
+            explain: q.explain,
+            doc: q.rule?.p || "",
+            uid: q.rule?.u || "",
+          });
+        }
         host.querySelectorAll(".quiz-opt").forEach((b, bi) => {
           b.disabled = true;
           if (q.options[bi].correct) b.classList.add("correct");
@@ -2064,7 +2534,7 @@
         $("quizScoreLbl").textContent = `Верно: ${quizState.score}`;
         const exp = $("quizExplain");
         exp.style.display = "block";
-        exp.innerHTML = `<div class="chip ${isOk ? "chip-accent" : ""}" style="border-radius:8px; padding:8px 12px; display:block;">
+        exp.innerHTML = `<div class="chip ${isOk ? "chip-accent" : ""}" style="border-radius:8px; padding:10px 13px; display:block; line-height:1.45;">
           ${isOk ? "✅ Верно!" : "❌ Неверно."} ${esc(q.explain)}
         </div>`;
         $("quizNextBtn").style.display = "inline-flex";
@@ -2092,6 +2562,29 @@
     $("quizResEmoji").textContent = emoji;
     $("quizResScore").textContent = `${quizState.score} из ${total} (${pct}%)`;
     $("quizResRank").textContent = rank;
+
+    const mw = $("quizMistakesWrap");
+    if (mw) {
+      if (!quizState.mistakes.length) {
+        mw.innerHTML = `<div style="text-align:center; color:var(--green); font-weight:700;">Ни одной ошибки — блестяще! 🎉</div>`;
+      } else {
+        mw.innerHTML = `<div style="font-size:14px; font-weight:700; color:var(--accent); margin-bottom:10px;">Разбор ошибок (${quizState.mistakes.length}):</div>` +
+          quizState.mistakes
+            .map(
+              (m, idx) => `<div style="background:var(--bg-input); border:1px solid var(--border); border-radius:var(--radius-sm); padding:12px 14px; margin-bottom:10px;">
+                <div style="font-weight:700; font-size:13.5px; margin-bottom:6px; white-space:pre-wrap;">${idx + 1}. ${esc(m.question)}</div>
+                <div style="font-size:12.5px; color:var(--red-fg);">Твой ответ: ${esc(m.picked)}</div>
+                <div style="font-size:12.5px; color:#86efac; margin-top:2px;">Верно: ${esc(m.correct)}</div>
+                <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">${esc(m.explain)}</div>
+                ${m.doc ? `<button class="btn btn-sm btn-ghost" style="margin-top:8px;" data-quiz-open="${esc(m.doc)}" data-quiz-uid="${esc(m.uid)}">📄 Открыть: ${esc(m.doc)}</button>` : ""}
+              </div>`
+            )
+            .join("");
+        mw.querySelectorAll("[data-quiz-open]").forEach((b) => {
+          b.addEventListener("click", () => openDoc(b.dataset.quizOpen, b.dataset.quizUid || null));
+        });
+      }
+    }
     updateQuizBestLabel();
   }
 
