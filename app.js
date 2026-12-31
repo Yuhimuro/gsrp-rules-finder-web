@@ -1951,69 +1951,81 @@
       authBtn.className = "btn btn-sm btn-accent";
     }
 
-    const cards = fac.homeCards.map((c) => ({
-      ic: c.ic,
-      title: c.title,
-      desc: c.desc,
-      action: () => {
-        if (c.doc) openDoc(c.doc);
-        else if (c.view) showView(c.view);
-        else if (c.action === "auth") openAuthModal("register");
-        else if (c.action === "desktop") window.open(RELEASE_URL, "_blank", "noopener");
-      },
-    }));
-
     const grid = $("homeQuickCards");
-    grid.innerHTML = cards
-      .map(
-        (c, i) => `<button class="quick-card" data-qcard="${i}">
-          <div class="quick-card-head"><span>→</span><span>${esc(c.title)}</span></div>
-          <div class="quick-card-desc">${esc(c.desc)}</div>
-        </button>`
-      )
-      .join("");
-    grid.querySelectorAll("[data-qcard]").forEach((btn) => {
-      btn.addEventListener("click", () => cards[Number(btn.dataset.qcard)].action());
-    });
-
-    const wikiDirHost = $("homeWikiDir");
-    if (wikiDirHost) {
-      const groupedHome = new Map();
-      for (const p of DATA.pages) {
-        if (p.category === "Главная" || EMPTY_STUB_PAGES.has(p.title)) continue;
-        if (!groupedHome.has(p.category)) groupedHome.set(p.category, []);
-        groupedHome.get(p.category).push(p);
-      }
-      wikiDirHost.innerHTML = WIKI_SECTIONS.map((sec) => {
-        const cnt = countSectionUniqueDocs(sec, groupedHome);
-        return `<button class="wiki-dir-card" type="button" data-open-wiki="${sec.id}">
-          <div class="wiki-dir-card-top">
-            <span class="wiki-dir-card-top-l">${NAV_SVGS[sec.icon] || NAV_SVGS.doc}<span>${esc(sec.title)}</span></span>
-            <span class="wiki-cnt">${cnt}</span>
-          </div>
-          <div class="wiki-dir-card-desc">${esc(sec.desc)}</div>
-        </button>`;
-      }).join("");
-      wikiDirHost.querySelectorAll("[data-open-wiki]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const id = btn.dataset.openWiki;
-          const sec = WIKI_SECTIONS.find((s) => s.id === id);
-          if (!sec) return;
-          if (sec.directDoc) {
-            openDoc(sec.directDoc);
-            return;
-          }
-          state.openNavGroups = [id];
-          saveState();
-          buildSidebar();
-          const node = document.querySelector(`[data-wiki-id="${id}"]`);
-          if (node) node.scrollIntoView({ behavior: "smooth", block: "nearest" });
-          if (window.innerWidth <= 900) {
-            document.body.classList.add("sidebar-open");
-          }
-        });
+    if (grid) {
+      const cards = fac.homeCards.map((c) => ({
+        title: c.title,
+        desc: c.desc,
+        action: () => {
+          if (c.doc) openDoc(c.doc);
+          else if (c.view) showView(c.view);
+          else if (c.action === "auth") openAuthModal("register");
+          else if (c.action === "desktop") window.open(RELEASE_URL, "_blank", "noopener");
+        },
+      }));
+      grid.innerHTML = cards
+        .map(
+          (c, i) => `<button class="quick-card" data-qcard="${i}">
+            <div class="quick-card-head"><span>→</span><span>${esc(c.title)}</span></div>
+            <div class="quick-card-desc">${esc(c.desc)}</div>
+          </button>`
+        )
+        .join("");
+      grid.querySelectorAll("[data-qcard]").forEach((btn) => {
+        btn.addEventListener("click", () => cards[Number(btn.dataset.qcard)].action());
       });
     }
+
+    const reportBugBtn = $("homeReportBugBtn");
+    if (reportBugBtn && !reportBugBtn.dataset.bound) {
+      reportBugBtn.dataset.bound = "1";
+      reportBugBtn.addEventListener("click", () => {
+        showView("settings");
+        setTimeout(() => {
+          const el = $("bugReportPanel");
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 80);
+      });
+    }
+
+    const profileBtn = $("homeProfileActionBtn");
+    if (profileBtn && !profileBtn.dataset.bound) {
+      profileBtn.dataset.bound = "1";
+      profileBtn.addEventListener("click", () => {
+        if (currentUserId || accounts[currentUserId]) showView("settings");
+        else openAuthModal("register");
+      });
+    }
+
+    const loreBtn = $("homeOpenServerLoreBtn");
+    if (loreBtn && !loreBtn.dataset.bound) {
+      loreBtn.dataset.bound = "1";
+      loreBtn.addEventListener("click", () => openDoc("Genius Sculptor Role Play"));
+    }
+
+    document.querySelectorAll("#view-home [data-copy-val]").forEach((btn) => {
+      if (btn.dataset.bound) return;
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", async () => {
+        const val = btn.dataset.copyVal || "";
+        const act = btn.querySelector(".copy-chip-act");
+        try {
+          await navigator.clipboard.writeText(val);
+        } catch (_) {
+          const ta = document.createElement("textarea");
+          ta.value = val;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+        }
+        if (act) {
+          act.textContent = "Скопировано";
+          setTimeout(() => { act.textContent = "Копировать"; }, 1600);
+        }
+        toast(`Скопировано: ${val}`);
+      });
+    });
 
     $("homeStats").innerHTML = `
       <div class="stat-chip"><span class="stat-val">${DATA.pages.length}</span><span class="stat-lbl">документов в базе</span></div>
