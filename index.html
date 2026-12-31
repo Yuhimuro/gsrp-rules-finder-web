@@ -6,9 +6,12 @@
   <title>GSRP Codex — Кодекс, правила, карты и тесты Genius Sculptor RolePlay</title>
   <meta name="description" content="GSRP Codex — единый портал правил, уставов, законов, карт зон и тестов для Genius Sculptor RolePlay." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23facc15'/%3E%3Cstop offset='1' stop-color='%23b45309'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%230d1424'/%3E%3Cpath d='M32 10l18 7v14c0 12-7.5 20.5-18 24-10.5-3.5-18-12-18-24V17l18-7z' fill='url(%23g)'/%3E%3Ctext x='32' y='40' font-size='18' font-weight='800' text-anchor='middle' fill='%230b1120' font-family='Arial'%3EGS%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=20261231_10" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=20261231_11" />
 </head>
-<body data-theme="gold">
+<body data-theme="slate" data-btn-style="solid" data-radius="medium" data-density="normal" data-surface="default">
   <div id="loader" class="loader-overlay">
     <div class="spinner"></div>
     <div style="color: var(--text-muted); font-weight: 600;">Загрузка GSRP Codex...</div>
@@ -42,9 +45,11 @@
     </div>
 
     <div class="topbar-right">
-      <button class="btn btn-sm btn-ghost" id="quickThemeBtn" title="Сменить тему">🎨</button>
+      <button class="btn btn-sm btn-ghost" id="quickThemeBtn" title="Сменить тему" aria-label="Сменить тему">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
       <a class="btn btn-sm btn-accent" href="https://github.com/Yuhimuro/gsrp-rules-finder-updates/releases/latest" target="_blank" rel="noopener">
-        ⬇ <span class="dl-text">Скачать .exe v1.0.1</span>
+        <span class="dl-text">Скачать .exe v1.0.1</span>
       </a>
       <div class="user-pill" id="userProfileBtn" title="Профиль и смена фракции">
         <span class="user-name" id="headerUserName">Гость</span>
@@ -74,18 +79,18 @@
 
         <div class="panel desktop-ai-banner">
           <div>
-            <div style="font-weight:700; font-size:14.5px; color:var(--accent); margin-bottom:3px;">🤖 ИИ-чат и нейросеть только в приложении для ПК</div>
-            <div style="font-size:13px; color:var(--text-muted);">
-              На сайте доступны все правила, законы, карты зон, поиск и тесты. Полноценный ИИ-чат с Ollama, Gemini, Grok, Claude и DeepSeek, оверлей поверх игры и голосовой захват из Discord работают только в десктопном приложении.
+            <div style="font-weight:700; font-size:14px; color:var(--text); margin-bottom:3px;">ИИ-чат и нейросеть доступны в приложении для ПК</div>
+            <div style="font-size:12.5px; color:var(--text-muted);">
+              На сайте открыты все правила, законы, карты зон, поиск и тесты. Локальная Ollama, облачные провайдеры, оверлей поверх игры и голосовой захват из Discord работают в десктопной версии.
             </div>
           </div>
-          <a class="btn btn-accent" href="https://github.com/Yuhimuro/gsrp-rules-finder-updates/releases/latest" target="_blank" rel="noopener">⬇ Скачать для ПК</a>
+          <a class="btn btn-accent" href="https://github.com/Yuhimuro/gsrp-rules-finder-updates/releases/latest" target="_blank" rel="noopener">Скачать для ПК</a>
         </div>
 
         <div class="panel" id="homeChangelogCard">
           <div class="panel-title">
-            <span>📢 Последние обновления</span>
-            <button class="btn btn-sm btn-ghost" data-go="changelog">Все обновления →</button>
+            <span>Последние обновления</span>
+            <button class="btn btn-sm btn-ghost" data-go="changelog">Все записи →</button>
           </div>
           <div id="homeLatestPost" style="color: var(--text-muted);"></div>
         </div>
@@ -99,8 +104,8 @@
             <p class="page-sub" style="margin:10px 0 0;">Понимает аббревиатуры <strong>ук, ак, пк, дк, оп</strong>, RP-сленг <strong>дм, рдм, вдм, ливрп</strong>, опечатки, раскладку и живые ситуации.</p>
           </div>
           <div class="seg-toggle" id="searchLayoutToggle">
-            <button class="seg-btn active" id="layoutClassicBtn" data-layout="classic">📋 Классический</button>
-            <button class="seg-btn" id="layoutDialogBtn" data-layout="dialog">💬 Диалог с историей</button>
+            <button class="seg-btn active" id="layoutClassicBtn" data-layout="classic">Классический</button>
+            <button class="seg-btn" id="layoutDialogBtn" data-layout="dialog">Диалог с историей</button>
           </div>
         </div>
 
@@ -117,8 +122,8 @@
                 </button>
               </div>
               <div class="seg-toggle">
-                <button class="seg-btn active" id="modeContextBtn" data-mode="context">🧠 Контекстный</button>
-                <button class="seg-btn" id="modeStrictBtn" data-mode="strict">🎯 Строгий</button>
+                <button class="seg-btn active" id="modeContextBtn" data-mode="context">Контекстный</button>
+                <button class="seg-btn" id="modeStrictBtn" data-mode="strict">Строгий</button>
               </div>
               <select class="select-ctrl" id="searchCatSelect">
                 <option value="Все">Все разделы</option>
@@ -148,8 +153,8 @@
             <div class="chat-header">
               <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
                 <div class="seg-toggle">
-                  <button class="seg-btn active" id="dlgModeContextBtn" data-mode="context">🧠 Контекстный</button>
-                  <button class="seg-btn" id="dlgModeStrictBtn" data-mode="strict">🎯 Строгий</button>
+                  <button class="seg-btn active" id="dlgModeContextBtn" data-mode="context">Контекстный</button>
+                  <button class="seg-btn" id="dlgModeStrictBtn" data-mode="strict">Строгий</button>
                 </div>
                 <select class="select-ctrl" id="dlgCatSelect">
                   <option value="Все">Все разделы</option>
@@ -157,7 +162,7 @@
               </div>
               <div style="display:flex; gap:6px; align-items:center;">
                 <span id="dlgHistoryCount" style="font-size:12px; color:var(--text-dim);"></span>
-                <button class="btn btn-sm btn-ghost" id="dlgClearHistoryBtn">🗑 Очистить историю</button>
+                <button class="btn btn-sm btn-ghost" id="dlgClearHistoryBtn">Очистить историю</button>
               </div>
             </div>
 
@@ -206,7 +211,7 @@
 
       <!-- Тесты -->
       <section class="view" id="view-quiz">
-        <h1 class="page-hero-title">📝 Тесты на знание правил</h1>
+        <h1 class="page-hero-title">Тесты на знание правил</h1>
         <p class="page-sub">Вопросы формируются автоматически из актуальной базы законов, уставов и терминологии GSRP.</p>
 
         <div class="panel" id="quizSetupPanel">
@@ -228,7 +233,7 @@
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:16px;">
             <span id="quizBestLbl" style="color:var(--text-muted); font-size:13px;"></span>
-            <button class="btn btn-accent" id="quizStartBtn">▶ Начать тест</button>
+            <button class="btn btn-accent" id="quizStartBtn">Начать тест</button>
           </div>
         </div>
 
@@ -263,7 +268,7 @@
       <!-- Избранное -->
       <section class="view" id="view-favorites">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
-          <h1 class="page-hero-title">⭐ Избранные правила</h1>
+          <h1 class="page-hero-title">Избранные правила</h1>
           <button class="btn btn-sm btn-danger" id="favClearBtn">Очистить избранное</button>
         </div>
         <div class="rules-list" id="favoritesList"></div>
@@ -272,8 +277,8 @@
       <!-- Изменения -->
       <section class="view" id="view-changelog">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
-          <h1 class="page-hero-title">📢 Изменения и релизы</h1>
-          <button class="btn btn-sm btn-ghost" id="changelogRefreshBtn">🔄 Обновить</button>
+          <h1 class="page-hero-title">Изменения и релизы</h1>
+          <button class="btn btn-sm btn-ghost" id="changelogRefreshBtn">Обновить</button>
         </div>
         <div id="changelogList"></div>
       </section>
@@ -282,28 +287,28 @@
       <section class="view" id="view-admin">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
           <div>
-            <h1 class="page-hero-title">🛡 Панель администратора</h1>
+            <h1 class="page-hero-title">Панель администратора</h1>
             <p class="page-sub" style="margin:10px 0 0;">Полное управление порталом: заявки, аккаунты, объявления, живые правки правил, настройки сайта и журнал действий.</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn btn-sm btn-ghost" id="adminRefreshBtn">🔄 Обновить всё</button>
-            <button class="btn btn-sm btn-ghost" id="adminExportBtn">⬇ Экспорт базы</button>
+            <button class="btn btn-sm btn-ghost" id="adminRefreshBtn">Обновить всё</button>
+            <button class="btn btn-sm btn-ghost" id="adminExportBtn">Экспорт базы</button>
             <label class="btn btn-sm btn-ghost" style="cursor:pointer;">
-              ⬆ Импорт базы
+              Импорт базы
               <input type="file" id="adminImportInput" accept="application/json,.json" style="display:none;" />
             </label>
-            <button class="btn btn-sm btn-ghost" id="adminLogoutBtn">Выйти из аккаунта</button>
+            <button class="btn btn-sm btn-ghost" id="adminLogoutBtn">Выйти</button>
           </div>
         </div>
 
         <div class="stats-row" id="adminStatsRow"></div>
 
         <div class="admin-tabs" id="adminTabsBar">
-          <button class="admin-tab active" data-adm-tab="apps" type="button">📨 Заявки</button>
-          <button class="admin-tab" data-adm-tab="accounts" type="button">👥 Аккаунты</button>
-          <button class="admin-tab" data-adm-tab="news" type="button">📢 Объявления</button>
-          <button class="admin-tab" data-adm-tab="rules" type="button">📜 Правила</button>
-          <button class="admin-tab" data-adm-tab="portal" type="button">⚙ Управление и журнал</button>
+          <button class="admin-tab active" data-adm-tab="apps" type="button">Заявки</button>
+          <button class="admin-tab" data-adm-tab="accounts" type="button">Аккаунты</button>
+          <button class="admin-tab" data-adm-tab="news" type="button">Объявления</button>
+          <button class="admin-tab" data-adm-tab="rules" type="button">Правила</button>
+          <button class="admin-tab" data-adm-tab="portal" type="button">Управление и журнал</button>
         </div>
 
         <!-- Вкладка: Заявки -->
@@ -515,11 +520,11 @@
 
       <!-- Настройки -->
       <section class="view" id="view-settings">
-        <h1 class="page-hero-title" style="margin-bottom:18px;">⚙ Настройки портала</h1>
+        <h1 class="page-hero-title" style="margin-bottom:18px;">Настройки портала</h1>
 
         <div class="panel">
           <div class="panel-title">
-            <span>👤 Аккаунт и привязка к фракции</span>
+            <span>Аккаунт и привязка к фракции</span>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <button class="btn btn-sm btn-accent" id="settingsLoginBtn">Войти / Регистрация</button>
               <button class="btn btn-sm btn-ghost" id="settingsLogoutBtn" style="display:none;">Выйти</button>
@@ -543,7 +548,7 @@
             </div>
           </div>
           <div style="display:flex; justify-content:flex-end; margin-top:14px;">
-            <button class="btn btn-accent" id="saveAccountBtn">✓ Сохранить профиль</button>
+            <button class="btn btn-accent" id="saveAccountBtn">Сохранить профиль</button>
           </div>
           <div style="margin-top:14px;" id="savedAccountsWrap"></div>
           <small id="accountStorageStatus" style="display:block; margin-top:10px; color:var(--text-dim);"></small>
@@ -552,7 +557,7 @@
         <!-- Заявка на фракцию и звание -->
         <div class="panel" id="factionApplyPanel">
           <div class="panel-title">
-            <span>📨 Заявка на фракцию и звание</span>
+            <span>Заявка на фракцию и звание</span>
             <span id="applyMyStatusBadge"></span>
           </div>
           <div id="applyGuestNotice" style="color:var(--text-muted); font-size:13px; display:none;">
@@ -588,42 +593,157 @@
               </div>
             </div>
             <div style="display:flex; justify-content:flex-end; margin-top:14px;">
-              <button class="btn btn-accent" type="submit">📤 Отправить заявку на рассмотрение</button>
+              <button class="btn btn-accent" type="submit">Отправить заявку на рассмотрение</button>
             </div>
           </form>
         </div>
 
         <div class="panel">
-          <div class="panel-title"><span>🎨 Цветовая тема</span></div>
+          <div class="panel-title">
+            <span>Внешний вид и оформление</span>
+            <button class="btn btn-sm btn-ghost" id="resetAppearanceBtn" type="button">Сбросить оформление</button>
+          </div>
+
+          <div class="customizer-lbl">Готовые темы</div>
           <div class="theme-grid" id="themePicker">
-            <button class="theme-card active" data-theme-pick="gold">
-              <span class="theme-swatch" style="background:linear-gradient(135deg,#0b1120 50%,#eab308 50%)"></span>
-              GSRP Navy Gold
+            <button class="theme-card active" data-theme-pick="slate" type="button">
+              <span class="theme-swatch" style="background:linear-gradient(135deg,#111214 52%,#d4a348 52%)"></span>
+              Tactical Slate
             </button>
-            <button class="theme-card" data-theme-pick="cyan">
-              <span class="theme-swatch" style="background:linear-gradient(135deg,#07111a 50%,#38bdf8 50%)"></span>
-              Midnight Cyan
+            <button class="theme-card" data-theme-pick="police" type="button">
+              <span class="theme-swatch" style="background:linear-gradient(135deg,#0e1318 52%,#5fa0e0 52%)"></span>
+              Steel Police
             </button>
-            <button class="theme-card" data-theme-pick="emerald">
-              <span class="theme-swatch" style="background:linear-gradient(135deg,#081310 50%,#34d399 50%)"></span>
-              Emerald Dark
+            <button class="theme-card" data-theme-pick="mono" type="button">
+              <span class="theme-swatch" style="background:linear-gradient(135deg,#0d0d0e 52%,#e5e7eb 52%)"></span>
+              Graphite Mono
             </button>
-            <button class="theme-card" data-theme-pick="light">
-              <span class="theme-swatch" style="background:linear-gradient(135deg,#f2f4f8 50%,#b45309 50%)"></span>
-              Светлая
+            <button class="theme-card" data-theme-pick="forest" type="button">
+              <span class="theme-swatch" style="background:linear-gradient(135deg,#0f1412 52%,#68b48b 52%)"></span>
+              Forest Ranger
             </button>
+            <button class="theme-card" data-theme-pick="crimson" type="button">
+              <span class="theme-swatch" style="background:linear-gradient(135deg,#141112 52%,#d4706a 52%)"></span>
+              Crimson Desk
+            </button>
+            <button class="theme-card" data-theme-pick="paper" type="button">
+              <span class="theme-swatch" style="background:linear-gradient(135deg,#f5f3ee 52%,#9a6518 52%)"></span>
+              Paper Light
+            </button>
+            <button class="theme-card" data-theme-pick="frost" type="button">
+              <span class="theme-swatch" style="background:linear-gradient(135deg,#f2f4f7 52%,#2563a6 52%)"></span>
+              Frost Light
+            </button>
+          </div>
+
+          <div class="customizer-section">
+            <div class="customizer-lbl">Акцентный цвет</div>
+            <div class="swatch-row" id="accentSwatchRow">
+              <button class="swatch-btn" type="button" data-accent-pick="#d4a348" style="background:#d4a348" title="Латунь"></button>
+              <button class="swatch-btn" type="button" data-accent-pick="#5fa0e0" style="background:#5fa0e0" title="Стальной синий"></button>
+              <button class="swatch-btn" type="button" data-accent-pick="#68b48b" style="background:#68b48b" title="Шалфей"></button>
+              <button class="swatch-btn" type="button" data-accent-pick="#d4706a" style="background:#d4706a" title="Терракота"></button>
+              <button class="swatch-btn" type="button" data-accent-pick="#8b8cf0" style="background:#8b8cf0" title="Индиго"></button>
+              <button class="swatch-btn" type="button" data-accent-pick="#4eb8b4" style="background:#4eb8b4" title="Бирюза"></button>
+              <button class="swatch-btn" type="button" data-accent-pick="#c98456" style="background:#c98456" title="Медь"></button>
+              <button class="swatch-btn" type="button" data-accent-pick="#e5e7eb" style="background:#e5e7eb" title="Монохром"></button>
+              <label class="color-picker-wrap">
+                <input type="color" id="customAccentInput" value="#d4a348" />
+                <span>Свой цвет</span>
+              </label>
+              <button class="btn btn-sm btn-ghost" type="button" id="clearCustomAccentBtn">По теме</button>
+            </div>
+          </div>
+
+          <div class="customizer-section form-grid">
+            <div>
+              <div class="customizer-lbl">Стиль кнопок</div>
+              <div class="option-pills" id="btnStylePicker">
+                <button class="option-pill active" type="button" data-btn-style-pick="solid">Заливка</button>
+                <button class="option-pill" type="button" data-btn-style-pick="outline">Контур</button>
+                <button class="option-pill" type="button" data-btn-style-pick="soft">Мягкий</button>
+                <button class="option-pill" type="button" data-btn-style-pick="flat">Плоский</button>
+              </div>
+            </div>
+            <div>
+              <div class="customizer-lbl">Форма углов</div>
+              <div class="option-pills" id="radiusPicker">
+                <button class="option-pill" type="button" data-radius-pick="sharp">Строгие</button>
+                <button class="option-pill active" type="button" data-radius-pick="medium">Средние</button>
+                <button class="option-pill" type="button" data-radius-pick="soft">Мягкие</button>
+                <button class="option-pill" type="button" data-radius-pick="pill">Капсулы</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="customizer-section form-grid">
+            <div>
+              <div class="customizer-lbl">Шрифт интерфейса</div>
+              <select class="select-ctrl" id="fontPicker" style="width:100%;">
+                <option value="inter">Inter — нейтральный</option>
+                <option value="manrope">Manrope — современный</option>
+                <option value="ibm">IBM Plex Sans — строгий</option>
+                <option value="rubik">Rubik — мягкий</option>
+                <option value="mono">JetBrains Mono — терминал</option>
+                <option value="system">Системный шрифт</option>
+              </select>
+            </div>
+            <div>
+              <div class="customizer-lbl">Размер текста</div>
+              <div class="option-pills" id="fontSizePicker">
+                <button class="option-pill" type="button" data-fs-pick="13">13px</button>
+                <button class="option-pill active" type="button" data-fs-pick="14">14px</button>
+                <button class="option-pill" type="button" data-fs-pick="15.5">15.5px</button>
+                <button class="option-pill" type="button" data-fs-pick="17">17px</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="customizer-section form-grid">
+            <div>
+              <div class="customizer-lbl">Плотность интерфейса</div>
+              <div class="option-pills" id="densityPicker">
+                <button class="option-pill" type="button" data-density-pick="compact">Компактная</button>
+                <button class="option-pill active" type="button" data-density-pick="normal">Обычная</button>
+                <button class="option-pill" type="button" data-density-pick="spacious">Свободная</button>
+              </div>
+            </div>
+            <div>
+              <div class="customizer-lbl">Контраст тёмного фона</div>
+              <div class="option-pills" id="surfacePicker">
+                <button class="option-pill active" type="button" data-surface-pick="default">Стандарт</button>
+                <button class="option-pill" type="button" data-surface-pick="deep">Глубокий</button>
+                <button class="option-pill" type="button" data-surface-pick="soft">Мягкий</button>
+                <button class="option-pill" type="button" data-surface-pick="warm">Тёплый</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="preview-stage">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+                <span class="code-badge">п. 1.05</span>
+                <strong style="font-size:13.5px;">Предпросмотр оформления</strong>
+              </div>
+              <div style="font-size:12.5px; color:var(--text-muted);">Так выглядят кнопки, скругления, шрифт и плотность карточек на сайте.</div>
+            </div>
+            <div class="preview-actions">
+              <button class="btn btn-accent" type="button">Основная кнопка</button>
+              <button class="btn btn-ghost" type="button">Вторичная</button>
+              <button class="btn btn-danger btn-sm" type="button">Удалить</button>
+            </div>
           </div>
         </div>
 
         <div class="panel desktop-ai-banner">
           <div>
-            <div style="font-weight:700; font-size:14.5px; color:var(--accent); margin-bottom:4px;">🤖 ИИ-чат доступен только в приложении для ПК</div>
-            <div style="font-size:13px; color:var(--text-muted);">
+            <div style="font-weight:700; font-size:14px; color:var(--text); margin-bottom:4px;">ИИ-чат доступен в приложении для ПК</div>
+            <div style="font-size:12.5px; color:var(--text-muted);">
               Локальные модели Ollama, облачные ИИ-API, голосовой захват из Discord и оверлей поверх игры работают в десктопной версии <strong>GSRP Rules Finder v1.0.1</strong>.
             </div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <a class="btn btn-accent btn-sm" href="https://github.com/Yuhimuro/gsrp-rules-finder-updates/releases/latest" target="_blank" rel="noopener">⬇ Скачать .exe v1.0.1</a>
+            <a class="btn btn-accent btn-sm" href="https://github.com/Yuhimuro/gsrp-rules-finder-updates/releases/latest" target="_blank" rel="noopener">Скачать .exe v1.0.1</a>
             <button class="btn btn-danger btn-sm" id="resetLocalDataBtn">Сбросить настройки</button>
           </div>
         </div>
@@ -721,7 +841,7 @@
 
   <div class="toast" id="toast"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase_config.js?v=20261231_10"></script>
-  <script src="app.js?v=20261231_10"></script>
+  <script src="supabase_config.js?v=20261231_11"></script>
+  <script src="app.js?v=20261231_11"></script>
 </body>
 </html>
