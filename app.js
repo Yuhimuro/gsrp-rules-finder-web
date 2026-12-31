@@ -3141,6 +3141,9 @@
       b.addEventListener("click", () => applyTheme(b.dataset.themePick));
     });
     $("resetLocalDataBtn").addEventListener("click", () => {
+      if (!confirm("Сбросить ВСЕ локальные данные сайта в этом браузере?\nБудут удалены избранное, история, заявки и ВСЕ аккаунты (включая администратора).")) {
+        return;
+      }
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(ACCOUNTS_KEY);
       localStorage.removeItem(SESSION_KEY);
