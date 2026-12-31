@@ -92,43 +92,93 @@
 
       <!-- Поиск -->
       <section class="view" id="view-search">
-        <h1 class="page-hero-title">Поиск по правилам и законам</h1>
-        <p class="page-sub">Понимает аббревиатуры (<strong>ук, ак, пк, дк, оп</strong>), RP-сленг (<strong>дм, рдм, вдм, ливрп</strong>), опечатки, неверную раскладку и живые ситуации.</p>
-
-        <div class="panel">
-          <div class="search-bar-panel">
-            <div class="search-big-wrap">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-dim)" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
-              <input id="searchInput" type="text" placeholder="Например: меня чел убил в городе без оружия, или ук 6.2" autocomplete="off" />
-              <button class="icon-btn" id="searchClearBtn" title="Очистить">✕</button>
-              <button class="icon-btn" id="searchVoiceBtn" title="Голосовой ввод">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-              </button>
-            </div>
-            <div class="seg-toggle">
-              <button class="seg-btn active" id="modeContextBtn" data-mode="context">🧠 Контекстный</button>
-              <button class="seg-btn" id="modeStrictBtn" data-mode="strict">🎯 Строгий</button>
-            </div>
-            <select class="select-ctrl" id="searchCatSelect">
-              <option value="Все">Все разделы</option>
-            </select>
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+          <div>
+            <h1 class="page-hero-title">Поиск по правилам и законам</h1>
+            <p class="page-sub" style="margin:10px 0 0;">Понимает аббревиатуры (<strong>ук, ак, пк, дк, оп</strong>), RP-сленг (<strong>дм, рдм, вдм, ливрп</strong>), опечатки, раскладку и живые ситуации.</p>
           </div>
-          <div class="chips-row" id="searchMetaChips"></div>
-          <div class="chips-row" style="margin-top: 8px;">
-            <span style="font-size: 12px; color: var(--text-dim); align-self: center;">Быстрые примеры:</span>
-            <button class="chip chip-btn" data-sample="ук 6.2">ук 6.2</button>
-            <button class="chip chip-btn" data-sample="дм">дм</button>
-            <button class="chip chip-btn" data-sample="меня чел убил в городе без оружия">убил в городе без оружия</button>
-            <button class="chip chip-btn" data-sample="вышел из игры во время разборок">лив с разборок</button>
-            <button class="chip chip-btn" data-sample="сбил машиной">дб / наезд</button>
-            <button class="chip chip-btn" data-sample="пк задержание">пк задержание</button>
+          <div class="seg-toggle" id="searchLayoutToggle">
+            <button class="seg-btn active" id="layoutClassicBtn" data-layout="classic">📋 Классический</button>
+            <button class="seg-btn" id="layoutDialogBtn" data-layout="dialog">💬 Диалог с историей</button>
           </div>
         </div>
 
-        <div style="display:flex; justify-content:space-between; align-items:center; margin: 12px 0;">
-          <span id="searchCountLbl" style="color: var(--text-muted); font-size: 13px;"></span>
+        <!-- Классический вид поиска -->
+        <div id="searchClassicWrap">
+          <div class="panel">
+            <div class="search-bar-panel">
+              <div class="search-big-wrap">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-dim)" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+                <input id="searchInput" type="text" placeholder="Например: меня чел убил в городе без оружия, или ук 6.2" autocomplete="off" />
+                <button class="icon-btn" id="searchClearBtn" title="Очистить">✕</button>
+                <button class="icon-btn" id="searchVoiceBtn" title="Голосовой ввод">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                </button>
+              </div>
+              <div class="seg-toggle">
+                <button class="seg-btn active" id="modeContextBtn" data-mode="context">🧠 Контекстный</button>
+                <button class="seg-btn" id="modeStrictBtn" data-mode="strict">🎯 Строгий</button>
+              </div>
+              <select class="select-ctrl" id="searchCatSelect">
+                <option value="Все">Все разделы</option>
+              </select>
+            </div>
+            <div class="chips-row" id="searchMetaChips"></div>
+            <div class="chips-row" style="margin-top: 8px;">
+              <span style="font-size: 12px; color: var(--text-dim); align-self: center;">Быстрые примеры:</span>
+              <button class="chip chip-btn" data-sample="ук 6.2">ук 6.2</button>
+              <button class="chip chip-btn" data-sample="дм">дм</button>
+              <button class="chip chip-btn" data-sample="меня чел убил в городе без оружия">убил в городе без оружия</button>
+              <button class="chip chip-btn" data-sample="вышел из игры во время разборок">лив с разборок</button>
+              <button class="chip chip-btn" data-sample="сбил машиной">дб / наезд</button>
+              <button class="chip chip-btn" data-sample="пк задержание">пк задержание</button>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin: 12px 0;">
+            <span id="searchCountLbl" style="color: var(--text-muted); font-size: 13px;"></span>
+          </div>
+          <div class="rules-list" id="searchResults"></div>
         </div>
-        <div class="rules-list" id="searchResults"></div>
+
+        <!-- Вид «Диалог с историей» (окно как в чате) -->
+        <div id="searchDialogWrap" style="display:none;">
+          <div class="chat-wrap">
+            <div class="chat-header">
+              <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+                <div class="seg-toggle">
+                  <button class="seg-btn active" id="dlgModeContextBtn" data-mode="context">🧠 Контекстный</button>
+                  <button class="seg-btn" id="dlgModeStrictBtn" data-mode="strict">🎯 Строгий</button>
+                </div>
+                <select class="select-ctrl" id="dlgCatSelect">
+                  <option value="Все">Все разделы</option>
+                </select>
+              </div>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <span id="dlgHistoryCount" style="font-size:12px; color:var(--text-dim);"></span>
+                <button class="btn btn-sm btn-ghost" id="dlgClearHistoryBtn">🗑 Очистить историю</button>
+              </div>
+            </div>
+
+            <div class="chat-messages" id="dlgMessages"></div>
+
+            <div class="chat-composer">
+              <div class="chips-row" style="margin-top:0;">
+                <button class="chip chip-btn" data-dlg-sample="ук 6.2">ук 6.2</button>
+                <button class="chip chip-btn" data-dlg-sample="дм">дм</button>
+                <button class="chip chip-btn" data-dlg-sample="меня чел убил в городе без оружия">убил в городе без оружия</button>
+                <button class="chip chip-btn" data-dlg-sample="вышел из игры во время разборок">лив с разборок</button>
+                <button class="chip chip-btn" data-dlg-sample="сбил машиной">дб / наезд</button>
+                <button class="chip chip-btn" data-dlg-sample="пк задержание">пк задержание</button>
+              </div>
+              <div class="chat-input-row">
+                <button class="btn btn-ghost" id="dlgVoiceBtn" style="height:44px; width:44px; padding:0;" title="Голосовой запрос">🎤</button>
+                <textarea id="dlgInput" rows="1" placeholder="Введи запрос или опиши ситуацию... (Enter — найти, история сохраняется)"></textarea>
+                <button class="btn btn-accent" id="dlgSendBtn" style="height:44px; padding:0 18px;">Найти</button>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- Просмотр документа -->
