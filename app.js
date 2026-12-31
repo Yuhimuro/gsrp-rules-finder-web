@@ -199,6 +199,18 @@
   let applications = sb ? [] : loadApplications();
   let isAdmin = Boolean(currentUserId && accounts[currentUserId]?.isAdmin);
   let adminFilter = "pending";
+  let adminActiveTab = "apps";
+  let cloudAnnouncements = [];
+  let cloudRuleOverrides = [];
+  let cloudSiteSettings = {
+    applications_open: true,
+    banner_enabled: false,
+    banner_text: "",
+    banner_style: "info",
+    welcome_note: "",
+  };
+  let cloudAuditLog = [];
+  let BASE_RULES = [];
   let pendingScreenshotDataUrl = "";
   let state = loadState();
   let DATA = { pages: [], rules: [], exported_at: "", app_version: "1.0.0" };
@@ -372,11 +384,101 @@
     applications = await mapApplicationsWithUrls(data || []);
   }
 
+  function applySiteBanner() {
+    const el = $("siteBanner");
+    if (!el) return;
+    const enabled = Boolean(cloudSiteSettings.banner_enabled) && String(cloudSiteSettings.banner_text || "").trim();
+    if (!enabled) {
+      el.className = "site-banner";
+      el.innerHTML = "";
+      return;
+    }
+    const style = ["info", "warn", "danger"].includes(cloudSiteSettings.banner_style) ? cloudSiteSettings.banner_style : "info";
+    el.className = `site-banner show style-${style}`;
+    el.innerHTML = `<span>📢 ${esc(cloudSiteSettings.banner_text)}</span>`;
+  }
+
+  function applyRuleOverridesToData() {
+    if (!BASE_RULES.length) BASE_RULES = DATA.rules.map((r) => ({ ...r }));
+    const ovMap = new Map(cloudRuleOverrides.map((o) => [o.rule_uid, o]));
+    const next = [];
+    for (const baseRule of BASE_RULES) {
+      const ov = ovMap.get(baseRule.u);
+      if (ov?.action === "hide") continue;
+      if (ov?.action === "edit") {
+        next.push({
+          ...baseRule,
+          p: ov.page_title || baseRule.p,
+          k: ov.code !== undefined && ov.code !== null ? ov.code : baseRule.k,
+          t: ov.title !== undefined && ov.title !== null ? ov.title : baseRule.t,
+          b: ov.body || baseRule.b,
+          n: ov.sanction !== undefined && ov.sanction !== null ? ov.sanction : baseRule.n,
+          _override: true,
+        });
+      } else {
+        next.push({ ...baseRule });
+      }
+    }
+    for (const ov of cloudRuleOverrides) {
+      if (ov.action !== "add") continue;
+      const pg = PAGES_BY_TITLE.get(ov.page_title);
+      next.push({
+        u: ov.rule_uid,
+        p: ov.page_title,
+        c: ov.category || pg?.category || "Правила сервера",
+        s: ov.section || "Добавлено администратором",
+        k: ov.code || "",
+        t: ov.title || "",
+        b: ov.body || "",
+        n: ov.sanction || "",
+        _custom: true,
+      });
+    }
+    DATA.rules = next;
+  }
+
+  async function sbLoadPublicPortalData() {
+    if (!sb) return;
+    try {
+      const [newsRes, ovRes, setRes] = await Promise.all([
+        sb.from("announcements").select("*").order("pinned", { ascending: false }).order("created_at", { ascending: false }),
+        sb.from("rule_overrides").select("*").order("updated_at", { ascending: false }),
+        sb.from("site_settings").select("*"),
+      ]);
+      if (!newsRes.error && Array.isArray(newsRes.data)) cloudAnnouncements = newsRes.data;
+      if (!ovRes.error && Array.isArray(ovRes.data)) cloudRuleOverrides = ovRes.data;
+      if (!setRes.error && Array.isArray(setRes.data)) {
+        const nextSet = { ...cloudSiteSettings };
+        for (const row of setRes.data) nextSet[row.key] = row.value;
+        cloudSiteSettings = nextSet;
+      }
+    } catch (e) {
+      console.warn("Supabase public data load error:", e);
+    }
+  }
+
+  async function sbLogAudit(action, target = "", details = "") {
+    if (!sb || !isAdmin || !currentUserId) return;
+    try {
+      await sb.from("admin_audit_log").insert({
+        admin_id: currentUserId,
+        admin_nick: accounts[currentUserId]?.nick || state.userName || "Admin",
+        action,
+        target: String(target || ""),
+        details: String(details || ""),
+      });
+    } catch (_) {}
+  }
+
   async function sbLoadAdminData() {
     if (!sb || !isAdmin) return;
-    const [profRes, appRes] = await Promise.all([
+    const [profRes, appRes, newsRes, ovRes, setRes, auditRes] = await Promise.all([
       sb.from("profiles").select("*").order("created_at", { ascending: false }),
       sb.from("applications").select("*").order("created_at", { ascending: false }),
+      sb.from("announcements").select("*").order("pinned", { ascending: false }).order("created_at", { ascending: false }),
+      sb.from("rule_overrides").select("*").order("updated_at", { ascending: false }),
+      sb.from("site_settings").select("*"),
+      sb.from("admin_audit_log").select("*").order("created_at", { ascending: false }).limit(150),
     ]);
     if (!profRes.error && Array.isArray(profRes.data)) {
       const next = {};
@@ -386,6 +488,14 @@
     if (!appRes.error && Array.isArray(appRes.data)) {
       applications = await mapApplicationsWithUrls(appRes.data);
     }
+    if (!newsRes.error && Array.isArray(newsRes.data)) cloudAnnouncements = newsRes.data;
+    if (!ovRes.error && Array.isArray(ovRes.data)) cloudRuleOverrides = ovRes.data;
+    if (!setRes.error && Array.isArray(setRes.data)) {
+      const nextSet = { ...cloudSiteSettings };
+      for (const row of setRes.data) nextSet[row.key] = row.value;
+      cloudSiteSettings = nextSet;
+    }
+    if (!auditRes.error && Array.isArray(auditRes.data)) cloudAuditLog = auditRes.data;
   }
 
   async function sbSyncSession() {
@@ -1481,7 +1591,24 @@
       <div class="stat-chip"><span class="stat-val">v${esc(DATA.app_version || "1.0.0")}</span><span class="stat-lbl">актуальный релиз</span></div>
     `;
 
-    const latest = latestManifest?.posts?.[0];
+    const latestCloud = cloudAnnouncements.find((n) => n.pinned) || cloudAnnouncements[0];
+    const latest = latestCloud
+      ? {
+          title: `${latestCloud.pinned ? "📌 " : ""}${latestCloud.title}`,
+          date: new Date(latestCloud.created_at).toLocaleDateString("ru-RU"),
+          text: latestCloud.body,
+        }
+      : latestManifest?.posts?.[0];
+    const welcomeSub = String(cloudSiteSettings.welcome_note || "").trim();
+    const subEl = document.querySelector("#view-home .page-sub");
+    if (subEl && welcomeSub) {
+      subEl.innerHTML = `Твоя роль: <strong id="homeRole" style="color:${fac.color};">${esc(roleLabel)}</strong> <span id="homeAuthHint">${isLogged ? "" : `• <a href="#" id="homeSignInLink">Войти или привязать фракцию</a>`}</span> • ${esc(welcomeSub)}`;
+      $("homeSignInLink")?.addEventListener("click", (e) => {
+        e.preventDefault();
+        openAuthModal("register");
+      });
+    }
+    applySiteBanner();
     $("homeLatestPost").innerHTML = latest
       ? `<div style="font-weight:700; color:var(--text); margin-bottom:4px;">${esc(latest.title)} <span style="font-size:12px; color:var(--text-dim);">• ${esc(latest.date || "")}</span></div>
          <div style="white-space:pre-wrap; font-size:13px;">${esc(latest.text)}</div>`
@@ -1670,7 +1797,15 @@
 
   function renderChangelog() {
     const host = $("changelogList");
-    const posts = latestManifest?.posts || [];
+    const cloudPosts = cloudAnnouncements.map((n) => ({
+      title: `${n.pinned ? "📌 " : ""}${n.title}`,
+      version: n.version || "",
+      tag: n.tag || "Новость",
+      date: n.created_at ? new Date(n.created_at).toLocaleString("ru-RU") : "",
+      text: n.body || "",
+      author: n.author_nick || "",
+    }));
+    const posts = [...cloudPosts, ...(latestManifest?.posts || [])];
     if (!posts.length) {
       host.innerHTML = `<div class="panel">Пока нет публикаций.</div>`;
       return;
@@ -1680,9 +1815,12 @@
         (p) => `<div class="panel">
           <div class="panel-title">
             <span>${esc(p.title)}</span>
-            ${p.version ? `<span class="chip chip-accent">v${esc(p.version)}</span>` : ""}
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              ${p.tag ? `<span class="chip chip-blue">${esc(p.tag)}</span>` : ""}
+              ${p.version ? `<span class="chip chip-accent">v${esc(p.version)}</span>` : ""}
+            </div>
           </div>
-          <div style="font-size:12px; color:var(--text-dim); margin-bottom:8px;">${esc(p.date || "")}</div>
+          <div style="font-size:12px; color:var(--text-dim); margin-bottom:8px;">${esc(p.date || "")}${p.author ? ` • ${esc(p.author)}` : ""}</div>
           <div style="white-space:pre-wrap; line-height:1.6;">${esc(p.text || "")}</div>
         </div>`
       )
@@ -2506,7 +2644,14 @@
 
   function renderApplyPanel() {
     const isLogged = Boolean(currentUserId && accounts[currentUserId]);
+    const appsOpen = cloudSiteSettings.applications_open !== false;
     $("applyGuestNotice").style.display = isLogged ? "none" : "block";
+    if (isLogged && !appsOpen && !isAdmin) {
+      $("factionApplyForm").style.display = "none";
+      $("applyMyStatusBadge").innerHTML = `<span class="app-status-badge app-status-rejected">Приём заявок закрыт</span>`;
+      $("applyLastResult").innerHTML = `<div class="panel" style="padding:10px 12px; margin:0;">Сейчас приём заявок временно закрыт администратором.</div>`;
+      return;
+    }
     $("factionApplyForm").style.display = isLogged ? "block" : "none";
     const badge = $("applyMyStatusBadge");
     const lastBox = $("applyLastResult");
@@ -2545,22 +2690,268 @@
     // Видимый блок входа в админку полностью убран — админ входит через обычный «Войти»
   }
 
+  function switchAdminTab(tab) {
+    adminActiveTab = tab || "apps";
+    document.querySelectorAll("[data-adm-tab]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.admTab === adminActiveTab);
+    });
+    document.querySelectorAll(".admin-pane").forEach((p) => {
+      p.classList.toggle("active", p.id === `admin-pane-${adminActiveTab}`);
+    });
+  }
+
+  function renderAdminNewsTab() {
+    const host = $("adminNewsList");
+    if (!host) return;
+    $("admNewsCountLbl").textContent = `Записей: ${cloudAnnouncements.length}`;
+    if (!cloudAnnouncements.length) {
+      host.innerHTML = `<div style="color:var(--text-muted); font-size:13px;">Объявлений пока нет. Опубликуй первую запись выше — она сразу появится на Главной и в Изменениях у всех игроков.</div>`;
+      return;
+    }
+    host.innerHTML = cloudAnnouncements
+      .map(
+        (n) => `<div class="account-row" style="flex-direction:column; align-items:stretch; gap:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong>${n.pinned ? "📌 " : ""}${esc(n.title)}</strong>
+              <span class="chip chip-blue">${esc(n.tag || "Новость")}</span>
+              ${n.version ? `<span class="chip chip-accent">v${esc(n.version)}</span>` : ""}
+            </div>
+            <span style="font-size:11.5px; color:var(--text-dim);">${esc(new Date(n.created_at).toLocaleString("ru-RU"))}</span>
+          </div>
+          <div style="font-size:12.5px; color:var(--text-muted); white-space:pre-wrap;">${esc(n.body)}</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+            <button class="btn btn-sm btn-ghost" data-news-pin="${esc(n.id)}">${n.pinned ? "Открепить" : "📌 Закрепить"}</button>
+            <button class="btn btn-sm btn-ghost" data-news-edit="${esc(n.id)}">✏ Изменить</button>
+            <button class="btn btn-sm btn-danger" data-news-del="${esc(n.id)}">🗑 Удалить</button>
+          </div>
+        </div>`
+      )
+      .join("");
+
+    host.querySelectorAll("[data-news-pin]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.newsPin;
+        const item = cloudAnnouncements.find((x) => x.id === id);
+        if (!item || !sb) return;
+        const { error } = await sb.from("announcements").update({ pinned: !item.pinned, updated_at: new Date().toISOString() }).eq("id", id);
+        if (error) { toast(`Ошибка: ${error.message}`); return; }
+        await sbLogAudit(item.pinned ? "Открепление новости" : "Закрепление новости", item.title);
+        await sbLoadAdminData();
+        renderHome();
+        renderChangelog();
+        renderAdminNewsTab();
+        toast(item.pinned ? "Запись откреплена" : "Запись закреплена на главной ✓");
+      });
+    });
+    host.querySelectorAll("[data-news-edit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const item = cloudAnnouncements.find((x) => x.id === btn.dataset.newsEdit);
+        if (!item) return;
+        $("admNewsEditId").value = item.id;
+        $("admNewsTitle").value = item.title;
+        $("admNewsTag").value = item.tag || "Новость";
+        $("admNewsVersion").value = item.version || "";
+        $("admNewsBody").value = item.body || "";
+        $("admNewsPinned").checked = Boolean(item.pinned);
+        $("admNewsFormTitle").textContent = "✏ Редактирование записи";
+        $("admNewsCancelEditBtn").style.display = "inline-flex";
+        $("admNewsTitle").focus();
+      });
+    });
+    host.querySelectorAll("[data-news-del]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.newsDel;
+        const item = cloudAnnouncements.find((x) => x.id === id);
+        if (!item || !sb || !confirm(`Удалить запись «${item.title}»?`)) return;
+        const { error } = await sb.from("announcements").delete().eq("id", id);
+        if (error) { toast(`Ошибка: ${error.message}`); return; }
+        await sbLogAudit("Удаление новости", item.title);
+        await sbLoadAdminData();
+        renderHome();
+        renderChangelog();
+        renderAdminNewsTab();
+        toast("Запись удалена");
+      });
+    });
+  }
+
+  function renderAdminRuleSearch() {
+    const host = $("admRuleSearchResults");
+    if (!host) return;
+    const q = $("admRuleSearchInput")?.value.trim() || "";
+    const hits = q ? searchRules(q, { category: "Все", mode: "context", limit: 15 }).hits : DATA.rules.slice(0, 10).map((r) => ({ rule: r }));
+    if (!hits.length) {
+      host.innerHTML = `<div style="color:var(--text-muted); font-size:12.5px;">Ничего не найдено.</div>`;
+      return;
+    }
+    host.innerHTML = hits
+      .map(
+        ({ rule: r }) => `<div class="account-row" style="flex-direction:column; align-items:stretch; gap:5px; margin-top:6px;">
+          <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;">
+            <div>${r.k ? `<span class="code-badge">${esc(r.k)}</span> ` : ""}<strong>${esc(r.p)}</strong> ${r._override || r._custom ? `<span class="rule-override-badge">${r._custom ? "Новое" : "Изменено"}</span>` : ""}</div>
+            <div style="display:flex; gap:5px;">
+              <button class="btn btn-sm btn-ghost" data-arule-edit="${esc(r.u)}">✏ Править</button>
+              <button class="btn btn-sm btn-danger" data-arule-hide="${esc(r.u)}">🚫 Скрыть</button>
+            </div>
+          </div>
+          <div style="font-size:12px; color:var(--text-muted);">${esc((r.t ? r.t + " — " : "") + r.b.slice(0, 160))}${r.b.length > 160 ? "…" : ""}</div>
+        </div>`
+      )
+      .join("");
+
+    host.querySelectorAll("[data-arule-edit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const r = RULES_BY_UID.get(btn.dataset.aruleEdit);
+        if (!r) return;
+        $("admRuleUid").value = r.u;
+        $("admRulePage").value = r.p;
+        $("admRuleCode").value = r.k || "";
+        $("admRuleTitle").value = r.t || "";
+        $("admRuleBody").value = r.b || "";
+        $("admRuleSanction").value = r.n || "";
+        $("admRuleBody").focus();
+      });
+    });
+    host.querySelectorAll("[data-arule-hide]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const r = RULES_BY_UID.get(btn.dataset.aruleHide);
+        if (!r || !sb || !confirm(`Скрыть пункт «${r.k || r.p}» для всех игроков?`)) return;
+        const { error } = await sb.from("rule_overrides").upsert({
+          rule_uid: r.u,
+          action: "hide",
+          page_title: r.p,
+          code: r.k || "",
+          title: r.t || "",
+          body: r.b || "",
+          sanction: r.n || "",
+          updated_by: state.userName,
+          updated_at: new Date().toISOString(),
+        });
+        if (error) { toast(`Ошибка: ${error.message}`); return; }
+        await sbLogAudit("Скрытие правила", `${r.p} ${r.k || ""}`);
+        await sbLoadAdminData();
+        applyRuleOverridesToData();
+        buildIndex();
+        renderAdminRuleSearch();
+        renderAdminRuleOverrides();
+        renderHome();
+        toast("Пункт скрыт для всех игроков ✓");
+      });
+    });
+  }
+
+  function renderAdminRuleOverrides() {
+    const host = $("adminRuleOverridesList");
+    if (!host) return;
+    $("admRuleOverridesCount").textContent = `Активных правок: ${cloudRuleOverrides.length}`;
+    if (!cloudRuleOverrides.length) {
+      host.innerHTML = `<div style="color:var(--text-muted); font-size:13px;">Активных правок нет — показывается оригинальная база правил.</div>`;
+      return;
+    }
+    host.innerHTML = cloudRuleOverrides
+      .map(
+        (o) => `<div class="account-row" style="flex-direction:column; align-items:stretch; gap:5px;">
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center;">
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <span class="rule-override-badge">${o.action === "add" ? "Новое" : o.action === "hide" ? "Скрыто" : "Изменено"}</span>
+              <strong>${esc(o.page_title)}</strong>
+              ${o.code ? `<span class="code-badge">${esc(o.code)}</span>` : ""}
+            </div>
+            <button class="btn btn-sm btn-danger" data-arule-revert="${esc(o.rule_uid)}">↩ Откатить</button>
+          </div>
+          <div style="font-size:12px; color:var(--text-muted);">${esc((o.title ? o.title + " — " : "") + (o.body || "").slice(0, 180))}</div>
+          <div style="font-size:11px; color:var(--text-dim);">Автор: ${esc(o.updated_by || "—")} • ${esc(new Date(o.updated_at).toLocaleString("ru-RU"))}</div>
+        </div>`
+      )
+      .join("");
+
+    host.querySelectorAll("[data-arule-revert]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const uid = btn.dataset.aruleRevert;
+        if (!sb || !confirm("Откатить эту правку и вернуть исходное правило?")) return;
+        const { error } = await sb.from("rule_overrides").delete().eq("rule_uid", uid);
+        if (error) { toast(`Ошибка: ${error.message}`); return; }
+        await sbLogAudit("Откат правила", uid);
+        await sbLoadAdminData();
+        applyRuleOverridesToData();
+        buildIndex();
+        renderAdminRuleSearch();
+        renderAdminRuleOverrides();
+        renderHome();
+        toast("Исходное правило восстановлено ✓");
+      });
+    });
+  }
+
+  function renderAdminPortalTab() {
+    if ($("admSetAppsOpen")) $("admSetAppsOpen").checked = cloudSiteSettings.applications_open !== false;
+    if ($("admSetBannerEnabled")) $("admSetBannerEnabled").checked = Boolean(cloudSiteSettings.banner_enabled);
+    if ($("admSetBannerText")) $("admSetBannerText").value = cloudSiteSettings.banner_text || "";
+    if ($("admSetBannerStyle")) $("admSetBannerStyle").value = cloudSiteSettings.banner_style || "info";
+    if ($("admSetWelcomeNote")) $("admSetWelcomeNote").value = cloudSiteSettings.welcome_note || "";
+
+    const ah = $("adminAuditList");
+    if (!ah) return;
+    if (!cloudAuditLog.length) {
+      ah.innerHTML = `<div style="color:var(--text-muted); font-size:13px;">Журнал пока пуст.</div>`;
+      return;
+    }
+    ah.innerHTML = cloudAuditLog
+      .map(
+        (l) => `<div class="admin-audit-row">
+          <span class="chip chip-accent">${esc(l.action)}</span>
+          <div><strong>${esc(l.admin_nick)}</strong>${l.target ? ` → <strong>${esc(l.target)}</strong>` : ""}${l.details ? ` <span style="color:var(--text-muted);">• ${esc(l.details)}</span>` : ""}</div>
+          <span style="font-size:11.5px; color:var(--text-dim); white-space:nowrap;">${esc(new Date(l.created_at).toLocaleString("ru-RU"))}</span>
+        </div>`
+      )
+      .join("");
+  }
+
   function renderAdminPanel() {
     if (!isAdmin) {
       showView("home");
       return;
     }
+    switchAdminTab(adminActiveTab);
+
+    // Populate faction & document selects once
+    const ff = $("adminAccFacFilter");
+    const af = $("adminAppFacFilter");
+    const cf = $("admCreateFac");
+    const rp = $("admRulePage");
+    if (ff && ff.options.length <= 1) {
+      ff.innerHTML = `<option value="all">Все фракции</option>` + FACTIONS.map((f) => `<option value="${f.id}">${f.icon} ${esc(f.name)}</option>`).join("");
+    }
+    if (af && af.options.length <= 1) {
+      af.innerHTML = `<option value="all">Все фракции</option>` + FACTIONS.filter((f) => f.id !== "civilian").map((f) => `<option value="${f.id}">${f.icon} ${esc(f.name)}</option>`).join("");
+    }
+    if (cf && !cf.options.length) {
+      cf.innerHTML = FACTIONS.map((f) => `<option value="${f.id}">${f.icon} ${esc(f.name)}</option>`).join("");
+      populateRankSelect($("admCreateRank"), cf.value, "");
+    }
+    if (rp && !rp.options.length) {
+      rp.innerHTML = DATA.pages.filter((p) => p.category !== "Главная").map((p) => `<option value="${esc(p.title)}">${esc(p.title)}</option>`).join("");
+    }
+
+    // Applications tab
     document.querySelectorAll("[data-admin-flt]").forEach((b) => {
-      const active = b.dataset.adminFlt === adminFilter;
-      b.className = active ? "btn btn-sm btn-accent" : "btn btn-sm btn-ghost";
+      b.className = b.dataset.adminFlt === adminFilter ? "btn btn-sm btn-accent" : "btn btn-sm btn-ghost";
     });
+    const qApp = normalizeText($("adminAppSearch")?.value || "");
+    const fApp = af?.value || "all";
     const listHost = $("adminAppsList");
     const filtered = applications
-      .filter((a) => adminFilter === "all" || a.status === adminFilter)
+      .filter((a) => {
+        if (adminFilter !== "all" && a.status !== adminFilter) return false;
+        if (fApp !== "all" && a.faction !== fApp) return false;
+        if (qApp && !normalizeText(`${a.accountNick} ${a.unturnedNick} ${a.comment || ""} ${a.rank || ""}`).includes(qApp)) return false;
+        return true;
+      })
       .sort((a, b) => b.createdAt - a.createdAt);
 
     if (!filtered.length) {
-      listHost.innerHTML = `<div class="panel empty-state">Заявок в этой категории пока нет.</div>`;
+      listHost.innerHTML = `<div class="panel empty-state" style="grid-column:1/-1;">Заявок в этой категории пока нет.</div>`;
     } else {
       listHost.innerHTML = filtered
         .map((a) => {
@@ -2571,6 +2962,8 @@
               : a.status === "approved"
               ? `<span class="app-status-badge app-status-approved">✅ Одобрено</span>`
               : `<span class="app-status-badge app-status-rejected">❌ Отклонено</span>`;
+          const appFacOpts = FACTIONS.filter((f) => f.id !== "civilian").map((f) => `<option value="${f.id}" ${f.id === a.faction ? "selected" : ""}>${f.icon} ${esc(f.short)}</option>`).join("");
+          const appRankOpts = (fac.ranks || []).map((r) => `<option value="${esc(r)}" ${r === a.rank ? "selected" : ""}>${esc(r)}</option>`).join("");
           return `<div class="admin-app-card">
             <div>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
@@ -2586,8 +2979,12 @@
               ${a.adminNote ? `<div style="font-size:12px; color:var(--accent); margin-bottom:8px;">Ответ админа: ${esc(a.adminNote)}</div>` : ""}
               ${
                 a.status === "pending"
-                  ? `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center;">
-                      <input class="text-ctrl" data-note-for="${esc(a.id)}" placeholder="Комментарий или причина" style="flex:1; min-width:190px;" />
+                  ? `<div style="display:flex; gap:6px; flex-wrap:wrap; margin:8px 0;">
+                      <select class="select-ctrl" data-app-fac="${esc(a.id)}" style="padding:4px 8px; font-size:12px;">${appFacOpts}</select>
+                      <select class="select-ctrl" data-app-rank="${esc(a.id)}" style="padding:4px 8px; font-size:12px;">${appRankOpts}</select>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; align-items:center;">
+                      <input class="text-ctrl" data-note-for="${esc(a.id)}" placeholder="Комментарий или причина" style="flex:1; min-width:160px;" />
                       <button class="btn btn-sm btn-accent" data-approve="${esc(a.id)}">✅ Одобрить</button>
                       <button class="btn btn-sm btn-danger" data-reject="${esc(a.id)}">❌ Отклонить</button>
                     </div>`
@@ -2608,56 +3005,57 @@
         })
         .join("");
 
+      listHost.querySelectorAll("[data-app-fac]").forEach((sel) => {
+        sel.addEventListener("change", () => {
+          const rSel = listHost.querySelector(`[data-app-rank="${CSS.escape(sel.dataset.appFac)}"]`);
+          populateRankSelect(rSel, sel.value, "");
+        });
+      });
       listHost.querySelectorAll("[data-zoom-shot]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const item = applications.find((x) => x.id === btn.dataset.zoomShot);
-          if (item?.screenshot) {
-            openLightbox([{ src: item.screenshot, caption: `${item.accountNick} • Ник в Unturned: ${item.unturnedNick}` }], 0, "Скриншот заявки");
-          }
+          if (item?.screenshot) openLightbox([{ src: item.screenshot, caption: `${item.accountNick} • Ник в Unturned: ${item.unturnedNick}` }], 0, "Скриншот заявки");
         });
       });
-
       listHost.querySelectorAll("[data-approve]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const id = btn.dataset.approve;
           const app = applications.find((x) => x.id === id);
           if (!app) return;
           const noteEl = listHost.querySelector(`[data-note-for="${CSS.escape(id)}"]`);
+          const fSel = listHost.querySelector(`[data-app-fac="${CSS.escape(id)}"]`);
+          const rSel = listHost.querySelector(`[data-app-rank="${CSS.escape(id)}"]`);
           const adminNote = noteEl ? noteEl.value.trim() : "";
+          const finalFac = fSel?.value || app.faction;
+          const finalRank = rSel?.value || app.rank;
           if (sb) {
-            const { error: e1 } = await sb
-              .from("applications")
-              .update({ status: "approved", admin_note: adminNote, reviewed_at: new Date().toISOString() })
-              .eq("id", id);
+            const { error: e1 } = await sb.from("applications").update({ status: "approved", faction: finalFac, rank: finalRank, admin_note: adminNote, reviewed_at: new Date().toISOString() }).eq("id", id);
             if (e1) { toast(`Ошибка: ${e1.message}`); return; }
-            const { error: e2 } = await sb
-              .from("profiles")
-              .update({ faction: app.faction, rank: app.rank })
-              .eq("id", app.accountId);
-            if (e2) { toast(`Заявка одобрена, но ошибка обновления роли: ${e2.message}`); }
+            const { error: e2 } = await sb.from("profiles").update({ faction: finalFac, rank: finalRank }).eq("id", app.accountId);
+            if (e2) toast(`Заявка одобрена, но ошибка обновления роли: ${e2.message}`);
+            await sbLogAudit("Одобрение заявки", app.accountNick, `${getFaction(finalFac).short} • ${finalRank}`);
             await sbLoadAdminData();
             if (currentUserId === app.accountId) state = loadState();
           } else {
             app.status = "approved";
+            app.faction = finalFac;
+            app.rank = finalRank;
             app.adminNote = adminNote;
             app.reviewedAt = Date.now();
             if (accounts[app.accountId]) {
-              accounts[app.accountId].faction = app.faction;
-              accounts[app.accountId].rank = app.rank;
+              accounts[app.accountId].faction = finalFac;
+              accounts[app.accountId].rank = finalRank;
               saveAccounts();
-              if (currentUserId === app.accountId) {
-                state = loadState();
-              }
+              if (currentUserId === app.accountId) state = loadState();
             }
             saveApplications();
           }
           buildSidebar();
           renderHome();
           renderAdminPanel();
-          toast(`Заявка ${app.accountNick} одобрена • ${getFaction(app.faction).short} • ${app.rank} ✓`);
+          toast(`Заявка ${app.accountNick} одобрена • ${getFaction(finalFac).short} • ${finalRank} ✓`);
         });
       });
-
       listHost.querySelectorAll("[data-reject]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const id = btn.dataset.reject;
@@ -2666,11 +3064,9 @@
           const noteEl = listHost.querySelector(`[data-note-for="${CSS.escape(id)}"]`);
           const adminNote = noteEl ? noteEl.value.trim() : "";
           if (sb) {
-            const { error } = await sb
-              .from("applications")
-              .update({ status: "rejected", admin_note: adminNote, reviewed_at: new Date().toISOString() })
-              .eq("id", id);
+            const { error } = await sb.from("applications").update({ status: "rejected", admin_note: adminNote, reviewed_at: new Date().toISOString() }).eq("id", id);
             if (error) { toast(`Ошибка: ${error.message}`); return; }
+            await sbLogAudit("Отклонение заявки", app.accountNick, adminNote);
             await sbLoadAdminData();
           } else {
             app.status = "rejected";
@@ -2683,17 +3079,15 @@
           toast(`Заявка ${app.accountNick} отклонена`);
         });
       });
-
       listHost.querySelectorAll("[data-del-app]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const id = btn.dataset.delApp;
           const app = applications.find((x) => x.id === id);
           if (sb) {
-            if (app?.screenshotPath) {
-              await sb.storage.from(SB_BUCKET).remove([app.screenshotPath]).catch(() => {});
-            }
+            if (app?.screenshotPath) await sb.storage.from(SB_BUCKET).remove([app.screenshotPath]).catch(() => {});
             const { error } = await sb.from("applications").delete().eq("id", id);
             if (error) { toast(`Ошибка удаления: ${error.message}`); return; }
+            await sbLogAudit("Удаление заявки", app?.accountNick || id);
             await sbLoadAdminData();
           } else {
             applications = applications.filter((x) => x.id !== id);
@@ -2705,31 +3099,33 @@
       });
     }
 
+    // KPIs
     const accIdsAll = Object.keys(accounts);
     const pendingCnt = applications.filter((a) => a.status === "pending").length;
     const fracMembersCnt = accIdsAll.filter((id) => accounts[id].faction && accounts[id].faction !== "civilian").length;
     const bannedCnt = accIdsAll.filter((id) => accounts[id].banned).length;
+    const overridesCnt = cloudRuleOverrides.length;
     $("adminStatsRow").innerHTML = `
-      <div class="stat-chip"><span class="stat-val">${accIdsAll.length}</span><span class="stat-lbl">всего аккаунтов</span></div>
+      <div class="stat-chip"><span class="stat-val">${accIdsAll.length}</span><span class="stat-lbl">аккаунтов</span></div>
       <div class="stat-chip"><span class="stat-val">${pendingCnt}</span><span class="stat-lbl">новых заявок</span></div>
       <div class="stat-chip"><span class="stat-val">${fracMembersCnt}</span><span class="stat-lbl">во фракциях</span></div>
-      <div class="stat-chip"><span class="stat-val">${bannedCnt}</span><span class="stat-lbl">заблокировано</span></div>
+      <div class="stat-chip"><span class="stat-val">${bannedCnt}</span><span class="stat-lbl">в бане</span></div>
+      <div class="stat-chip"><span class="stat-val">${cloudAnnouncements.length}</span><span class="stat-lbl">объявлений</span></div>
+      <div class="stat-chip"><span class="stat-val">${overridesCnt}</span><span class="stat-lbl">правок правил</span></div>
     `;
 
-    // Populate faction filter select once
-    const ff = $("adminAccFacFilter");
-    if (ff && ff.options.length <= 1) {
-      ff.innerHTML = `<option value="all">Все фракции</option>` +
-        FACTIONS.map((f) => `<option value="${f.id}">${f.icon} ${esc(f.name)}</option>`).join("");
-    }
-
-    // Full Accounts Database table for Admin
+    // Accounts tab
     const accHost = $("adminAccountsList");
     const qAcc = normalizeText($("adminAccSearch")?.value || "");
     const fAcc = ff?.value || "all";
+    const sAcc = $("adminAccStatusFilter")?.value || "all";
     const ids = accIdsAll.filter((id) => {
       const a = accounts[id];
       if (fAcc !== "all" && (a.faction || "civilian") !== fAcc) return false;
+      if (sAcc === "admins" && !a.isAdmin) return false;
+      if (sAcc === "banned" && !a.banned) return false;
+      if (sAcc === "faction" && (!a.faction || a.faction === "civilian")) return false;
+      if (sAcc === "civilian" && a.faction && a.faction !== "civilian") return false;
       if (qAcc && !normalizeText(`${a.nick} ${a.rank || ""} ${getFaction(a.faction).name}`).includes(qAcc)) return false;
       return true;
     });
@@ -2737,146 +3133,175 @@
 
     if (!ids.length) {
       accHost.innerHTML = `<div style="color:var(--text-muted); font-size:13px;">Аккаунты не найдены.</div>`;
-      return;
-    }
-    accHost.innerHTML = ids
-      .map((id) => {
-        const a = accounts[id];
-        const facOpts = FACTIONS.map((f) => `<option value="${f.id}" ${f.id === (a.faction || "civilian") ? "selected" : ""}>${f.icon} ${esc(f.short)}</option>`).join("");
-        const fac = getFaction(a.faction);
-        const rankOpts = fac.ranks.length
-          ? [`<option value="">— Звание —</option>`, ...fac.ranks.map((r) => `<option value="${esc(r)}" ${r === a.rank ? "selected" : ""}>${esc(r)}</option>`)].join("")
-          : `<option value="">Гражданский</option>`;
-        const regDate = a.createdAt ? new Date(a.createdAt).toLocaleDateString("ru-RU") : "—";
-        const favCnt = (a.data?.favorites || []).length;
-        const quizBestVals = Object.values(a.data?.quizBest || {});
-        const bestQuiz = quizBestVals.length ? `${Math.max(...quizBestVals)}%` : "—";
-        const isBanned = Boolean(a.banned);
-        return `<div class="account-row" style="flex-direction:column; align-items:stretch; gap:8px; ${isBanned ? "border-color:rgba(239,68,68,0.5);" : ""}">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <strong style="font-size:14.5px;">${esc(a.nick)}</strong>
-              ${a.isAdmin ? `<span class="app-status-badge app-status-pending">🛡 АДМИН</span>` : ""}
-              ${isBanned ? `<span class="app-status-badge app-status-rejected">🚫 Заблокирован</span>` : ""}
-              ${id === currentUserId ? `<span class="chip chip-accent">Текущий</span>` : ""}
+    } else {
+      accHost.innerHTML = ids
+        .map((id) => {
+          const a = accounts[id];
+          const facOpts = FACTIONS.map((f) => `<option value="${f.id}" ${f.id === (a.faction || "civilian") ? "selected" : ""}>${f.icon} ${esc(f.short)}</option>`).join("");
+          const fac = getFaction(a.faction);
+          const rankOpts = fac.ranks.length
+            ? [`<option value="">— Звание —</option>`, ...fac.ranks.map((r) => `<option value="${esc(r)}" ${r === a.rank ? "selected" : ""}>${esc(r)}</option>`)].join("")
+            : `<option value="">Гражданский</option>`;
+          const regDate = a.createdAt ? new Date(a.createdAt).toLocaleDateString("ru-RU") : "—";
+          const favCnt = (a.data?.favorites || []).length;
+          const quizBestVals = Object.values(a.data?.quizBest || {});
+          const bestQuiz = quizBestVals.length ? `${Math.max(...quizBestVals)}%` : "—";
+          const isBanned = Boolean(a.banned);
+          return `<div class="account-row" style="flex-direction:column; align-items:stretch; gap:8px; ${isBanned ? "border-color:rgba(239,68,68,0.5);" : ""}">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <input class="text-ctrl" data-adm-nick="${esc(id)}" value="${esc(a.nick)}" style="padding:4px 8px; font-size:13px; font-weight:700; width:170px;" />
+                ${a.isAdmin ? `<span class="app-status-badge app-status-pending">🛡 АДМИН</span>` : ""}
+                ${isBanned ? `<span class="app-status-badge app-status-rejected">🚫 Бан</span>` : ""}
+                ${id === currentUserId ? `<span class="chip chip-accent">Ты</span>` : ""}
+              </div>
+              <div style="font-size:11.5px; color:var(--text-dim);">Рег: ${esc(regDate)} • Избр: ${favCnt} • Тест: ${bestQuiz}</div>
             </div>
-            <div style="font-size:11.5px; color:var(--text-dim);">Регистрация: ${esc(regDate)} • Избранное: ${favCnt} • Лучший тест: ${bestQuiz}</div>
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
-            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-              <select class="select-ctrl" data-adm-fac="${esc(id)}" style="padding:5px 8px; font-size:12px;">${facOpts}</select>
-              <select class="select-ctrl" data-adm-rank="${esc(id)}" style="padding:5px 8px; font-size:12px;">${rankOpts}</select>
-              <button class="btn btn-sm btn-accent" data-adm-save="${esc(id)}">Сохранить роль</button>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                <select class="select-ctrl" data-adm-fac="${esc(id)}" style="padding:5px 8px; font-size:12px;">${facOpts}</select>
+                <select class="select-ctrl" data-adm-rank="${esc(id)}" style="padding:5px 8px; font-size:12px;">${rankOpts}</select>
+                <button class="btn btn-sm btn-accent" data-adm-save="${esc(id)}">Сохранить</button>
+              </div>
+              <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                <button class="btn btn-sm btn-ghost" data-adm-toggleadmin="${esc(id)}" title="Выдать или снять права администратора">${a.isAdmin ? "Снять адм" : "🛡 Админ"}</button>
+                <button class="btn btn-sm btn-ghost" data-adm-resetpw="${esc(id)}" title="Сбросить пароль">🔑 Пароль</button>
+                <button class="btn btn-sm btn-ghost" data-adm-ban="${esc(id)}">${isBanned ? "✅ Разбан" : "🚫 Бан"}</button>
+                <button class="btn btn-sm btn-danger" data-adm-del="${esc(id)}" title="Удалить аккаунт">🗑</button>
+              </div>
             </div>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="btn btn-sm btn-ghost" data-adm-resetpw="${esc(id)}" title="Сбросить пароль">🔑 Пароль</button>
-              <button class="btn btn-sm btn-ghost" data-adm-ban="${esc(id)}">${isBanned ? "✅ Разбанить" : "🚫 Бан"}</button>
-              <button class="btn btn-sm btn-danger" data-adm-del="${esc(id)}" title="Удалить аккаунт и его заявки">🗑 Удалить</button>
-            </div>
-          </div>
-        </div>`;
-      })
-      .join("");
+          </div>`;
+        })
+        .join("");
 
-    accHost.querySelectorAll("[data-adm-fac]").forEach((sel) => {
-      sel.addEventListener("change", () => {
-        const id = sel.dataset.admFac;
-        const rSel = accHost.querySelector(`[data-adm-rank="${CSS.escape(id)}"]`);
-        populateRankSelect(rSel, sel.value, "");
+      accHost.querySelectorAll("[data-adm-fac]").forEach((sel) => {
+        sel.addEventListener("change", () => {
+          const id = sel.dataset.admFac;
+          populateRankSelect(accHost.querySelector(`[data-adm-rank="${CSS.escape(id)}"]`), sel.value, "");
+        });
       });
-    });
-    accHost.querySelectorAll("[data-adm-save]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const id = btn.dataset.admSave;
-        const fSel = accHost.querySelector(`[data-adm-fac="${CSS.escape(id)}"]`);
-        const rSel = accHost.querySelector(`[data-adm-rank="${CSS.escape(id)}"]`);
-        const nextFac = fSel.value || "civilian";
-        const nextRank = nextFac === "civilian" ? "" : rSel.value;
-        if (sb) {
-          const { error } = await sb.from("profiles").update({ faction: nextFac, rank: nextRank }).eq("id", id);
-          if (error) { toast(`Ошибка: ${error.message}`); return; }
-          await sbLoadAdminData();
-        } else {
-          accounts[id].faction = nextFac;
-          accounts[id].rank = nextRank;
-          saveAccounts();
-        }
-        if (currentUserId === id) state = loadState();
-        buildSidebar();
-        renderHome();
-        renderAdminPanel();
-        toast(`Роль обновлена: ${accounts[id]?.nick || ""} ✓`);
+      accHost.querySelectorAll("[data-adm-save]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.admSave;
+          const nInp = accHost.querySelector(`[data-adm-nick="${CSS.escape(id)}"]`);
+          const fSel = accHost.querySelector(`[data-adm-fac="${CSS.escape(id)}"]`);
+          const rSel = accHost.querySelector(`[data-adm-rank="${CSS.escape(id)}"]`);
+          const nextNick = (nInp?.value || accounts[id].nick).trim();
+          const nextFac = fSel.value || "civilian";
+          const nextRank = nextFac === "civilian" ? "" : rSel.value;
+          if (nextNick.length < 2) { toast("Ник минимум 2 символа"); return; }
+          if (sb) {
+            const { error } = await sb.from("profiles").update({ nick: nextNick, faction: nextFac, rank: nextRank }).eq("id", id);
+            if (error) { toast(`Ошибка: ${error.message}`); return; }
+            await sbLogAudit("Изменение профиля", nextNick, `${getFaction(nextFac).short} ${nextRank}`);
+            await sbLoadAdminData();
+          } else {
+            accounts[id].nick = nextNick;
+            accounts[id].faction = nextFac;
+            accounts[id].rank = nextRank;
+            saveAccounts();
+          }
+          if (currentUserId === id) state = loadState();
+          buildSidebar();
+          renderHome();
+          renderAdminPanel();
+          toast(`Сохранено: ${nextNick} ✓`);
+        });
       });
-    });
-    accHost.querySelectorAll("[data-adm-resetpw]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const id = btn.dataset.admResetpw;
-        if (sb) {
-          toast("В облачном режиме сбрасывай пароль в Supabase Dashboard → Authentication → Users", 4200);
-          return;
-        }
-        const newPw = prompt(`Новый пароль для «${accounts[id].nick}», минимум 6 символов:`);
-        if (newPw === null) return;
-        if (newPw.length < 6) {
-          toast("Пароль должен быть минимум 6 символов");
-          return;
-        }
-        const salt = randomSalt();
-        accounts[id].salt = salt;
-        accounts[id].passHash = await hashPassword(newPw, salt);
-        saveAccounts();
-        toast(`Пароль для «${accounts[id].nick}» изменён ✓`);
+      accHost.querySelectorAll("[data-adm-toggleadmin]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.admToggleadmin;
+          if (id === currentUserId) { toast("Нельзя снять права администратора с себя"); return; }
+          const nextAdm = !accounts[id].isAdmin;
+          if (!confirm(`${nextAdm ? "Выдать" : "Снять"} права администратора для «${accounts[id].nick}»?`)) return;
+          if (sb) {
+            const { error } = await sb.from("profiles").update({ is_admin: nextAdm }).eq("id", id);
+            if (error) { toast(`Ошибка: ${error.message}`); return; }
+            await sbLogAudit(nextAdm ? "Выдача админки" : "Снятие админки", accounts[id].nick);
+            await sbLoadAdminData();
+          } else {
+            accounts[id].isAdmin = nextAdm;
+            saveAccounts();
+          }
+          renderAdminPanel();
+          toast(`${accounts[id]?.nick}: ${nextAdm ? "теперь администратор" : "права сняты"} ✓`);
+        });
       });
-    });
-    accHost.querySelectorAll("[data-adm-ban]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const id = btn.dataset.admBan;
-        const nextBanned = !accounts[id].banned;
-        if (sb) {
-          const { error } = await sb.from("profiles").update({ banned: nextBanned }).eq("id", id);
-          if (error) { toast(`Ошибка: ${error.message}`); return; }
-          await sbLoadAdminData();
-        } else {
-          accounts[id].banned = nextBanned;
-          saveAccounts();
-        }
-        if (nextBanned && currentUserId === id) {
-          await logoutAccount();
-          return;
-        }
-        renderAdminPanel();
-        toast(nextBanned ? `Аккаунт «${accounts[id]?.nick || ""}» заблокирован` : `Аккаунт «${accounts[id]?.nick || ""}» разблокирован`);
+      accHost.querySelectorAll("[data-adm-resetpw]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.admResetpw;
+          const newPw = prompt(`Новый пароль для «${accounts[id].nick}», минимум 6 символов:`);
+          if (newPw === null) return;
+          if (newPw.length < 6) { toast("Пароль минимум 6 символов"); return; }
+          if (sb) {
+            const { data: sess } = await sb.auth.getSession();
+            const token = sess?.session?.access_token;
+            const resp = await fetch(`${SB_CFG.url}/functions/v1/admin-reset-password`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", apikey: SB_CFG.anonKey, Authorization: `Bearer ${token}` },
+              body: JSON.stringify({ target_user_id: id, new_password: newPw }),
+            });
+            const payload = await resp.json().catch(() => ({}));
+            if (!resp.ok) { toast(`Ошибка: ${payload.error || resp.status}`); return; }
+            await sbLoadAdminData();
+            renderAdminPortalTab();
+            toast(`Пароль для «${accounts[id].nick}» изменён ✓`);
+          } else {
+            const salt = randomSalt();
+            accounts[id].salt = salt;
+            accounts[id].passHash = await hashPassword(newPw, salt);
+            saveAccounts();
+            toast(`Пароль для «${accounts[id].nick}» изменён ✓`);
+          }
+        });
       });
-    });
-    accHost.querySelectorAll("[data-adm-del]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const id = btn.dataset.admDel;
-        if (accounts[id]?.isAdmin && id === currentUserId) {
-          toast("Нельзя удалить собственный аккаунт администратора");
-          return;
-        }
-        const name = accounts[id]?.nick || id;
-        if (!confirm(`Удалить аккаунт «${name}» и все его заявки?`)) return;
-        if (sb) {
-          const { error } = await sb.rpc("admin_delete_user", { target_user_id: id });
-          if (error) { toast(`Ошибка удаления: ${error.message}`); return; }
-          await sbLoadAdminData();
-        } else {
-          delete accounts[id];
-          applications = applications.filter((a) => a.accountId !== id);
-          saveAccounts();
-          saveApplications();
-        }
-        if (currentUserId === id) {
-          saveSessionId("");
-          state = loadState();
-        }
-        buildSidebar();
-        renderHome();
-        renderAdminPanel();
-        toast(`Аккаунт «${name}» удалён`);
+      accHost.querySelectorAll("[data-adm-ban]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.admBan;
+          const nextBanned = !accounts[id].banned;
+          if (sb) {
+            const { error } = await sb.from("profiles").update({ banned: nextBanned }).eq("id", id);
+            if (error) { toast(`Ошибка: ${error.message}`); return; }
+            await sbLogAudit(nextBanned ? "Блокировка" : "Разблокировка", accounts[id].nick);
+            await sbLoadAdminData();
+          } else {
+            accounts[id].banned = nextBanned;
+            saveAccounts();
+          }
+          if (nextBanned && currentUserId === id) { await logoutAccount(); return; }
+          renderAdminPanel();
+          toast(nextBanned ? `Аккаунт «${accounts[id]?.nick || ""}» заблокирован` : `Аккаунт «${accounts[id]?.nick || ""}» разблокирован`);
+        });
       });
-    });
+      accHost.querySelectorAll("[data-adm-del]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.admDel;
+          if (accounts[id]?.isAdmin && id === currentUserId) { toast("Нельзя удалить собственный аккаунт администратора"); return; }
+          const name = accounts[id]?.nick || id;
+          if (!confirm(`Удалить аккаунт «${name}» и все его заявки?`)) return;
+          if (sb) {
+            const { error } = await sb.rpc("admin_delete_user", { target_user_id: id });
+            if (error) { toast(`Ошибка удаления: ${error.message}`); return; }
+            await sbLogAudit("Удаление аккаунта", name);
+            await sbLoadAdminData();
+          } else {
+            delete accounts[id];
+            applications = applications.filter((a) => a.accountId !== id);
+            saveAccounts();
+            saveApplications();
+          }
+          buildSidebar();
+          renderHome();
+          renderAdminPanel();
+          toast(`Аккаунт «${name}» удалён`);
+        });
+      });
+    }
+
+    renderAdminNewsTab();
+    renderAdminRuleSearch();
+    renderAdminRuleOverrides();
+    renderAdminPortalTab();
   }
 
   function syncSettingsUI() {
@@ -3257,20 +3682,201 @@
       showView("admin");
       toast(`Аккаунт администратора «${nick}» создан ✓`);
     });
+    document.querySelectorAll("[data-adm-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => switchAdminTab(btn.dataset.admTab));
+    });
+    $("adminRefreshBtn")?.addEventListener("click", async () => {
+      if (sb) {
+        await sbLoadAdminData();
+        applyRuleOverridesToData();
+        buildIndex();
+        buildSidebar();
+        renderHome();
+        renderChangelog();
+      }
+      renderAdminPanel();
+      toast("Данные обновлены ✓");
+    });
+    $("adminAppSearch")?.addEventListener("input", () => { if (currentView === "admin") renderAdminPanel(); });
+    $("adminAppFacFilter")?.addEventListener("change", () => { if (currentView === "admin") renderAdminPanel(); });
+    $("adminClearProcessedAppsBtn")?.addEventListener("click", async () => {
+      const processed = applications.filter((a) => a.status !== "pending");
+      if (!processed.length) { toast("Обработанных заявок нет"); return; }
+      if (!confirm(`Удалить все обработанные заявки: ${processed.length}?`)) return;
+      if (sb) {
+        const paths = processed.map((a) => a.screenshotPath).filter(Boolean);
+        if (paths.length) await sb.storage.from(SB_BUCKET).remove(paths).catch(() => {});
+        const { error } = await sb.from("applications").delete().in("status", ["approved", "rejected"]);
+        if (error) { toast(`Ошибка: ${error.message}`); return; }
+        await sbLogAudit("Очистка заявок", `Удалено: ${processed.length}`);
+        await sbLoadAdminData();
+      } else {
+        applications = applications.filter((a) => a.status === "pending");
+        saveApplications();
+      }
+      buildSidebar();
+      renderAdminPanel();
+      toast("Обработанные заявки удалены ✓");
+    });
+    $("admCreateFac")?.addEventListener("change", (e) => populateRankSelect($("admCreateRank"), e.target.value, ""));
+    $("adminCreateAccForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nick = $("admCreateNick").value.trim();
+      const pass = $("admCreatePass").value;
+      const fac = $("admCreateFac").value || "civilian";
+      const rank = fac === "civilian" ? "" : $("admCreateRank").value;
+      const makeAdm = Boolean($("admCreateIsAdmin").checked);
+      if (!sb) { toast("Создание через панель доступно в облачном режиме"); return; }
+      try {
+        const resp = await fetch(`${SB_CFG.url}/functions/v1/auth-register`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", apikey: SB_CFG.anonKey },
+          body: JSON.stringify({ nick, password: pass }),
+        });
+        const payload = await resp.json().catch(() => ({}));
+        if (!resp.ok) { toast(`Ошибка: ${payload.error || resp.status}`); return; }
+        if (payload.id) {
+          await sb.from("profiles").update({ faction: fac, rank, is_admin: makeAdm }).eq("id", payload.id);
+        }
+        await sbLogAudit("Создание аккаунта", nick, `${getFaction(fac).short} ${rank}${makeAdm ? " • Админ" : ""}`);
+        $("adminCreateAccForm").reset();
+        populateRankSelect($("admCreateRank"), $("admCreateFac").value, "");
+        await sbLoadAdminData();
+        renderAdminPanel();
+        toast(`Аккаунт «${nick}» создан ✓`);
+      } catch (err) {
+        toast(`Ошибка: ${err.message || err}`);
+      }
+    });
     document.querySelectorAll("[data-admin-flt]").forEach((btn) => {
       btn.addEventListener("click", () => {
         adminFilter = btn.dataset.adminFlt;
         renderAdminPanel();
       });
     });
-    $("adminAccSearch")?.addEventListener("input", () => {
-      if (currentView === "admin") renderAdminPanel();
+    $("adminAccSearch")?.addEventListener("input", () => { if (currentView === "admin") renderAdminPanel(); });
+    $("adminAccFacFilter")?.addEventListener("change", () => { if (currentView === "admin") renderAdminPanel(); });
+    $("adminAccStatusFilter")?.addEventListener("change", () => { if (currentView === "admin") renderAdminPanel(); });
+
+    // Admin announcements form
+    $("admNewsCancelEditBtn")?.addEventListener("click", () => {
+      $("adminNewsForm").reset();
+      $("admNewsEditId").value = "";
+      $("admNewsFormTitle").textContent = "📢 Опубликовать объявление или обновление";
+      $("admNewsCancelEditBtn").style.display = "none";
     });
-    $("adminAccFacFilter")?.addEventListener("change", () => {
-      if (currentView === "admin") renderAdminPanel();
+    $("adminNewsForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!sb) return;
+      const editId = $("admNewsEditId").value;
+      const payload = {
+        title: $("admNewsTitle").value.trim(),
+        tag: $("admNewsTag").value || "Новость",
+        version: $("admNewsVersion").value.trim(),
+        body: $("admNewsBody").value.trim(),
+        pinned: Boolean($("admNewsPinned").checked),
+        author_nick: state.userName,
+        updated_at: new Date().toISOString(),
+      };
+      const res = editId
+        ? await sb.from("announcements").update(payload).eq("id", editId)
+        : await sb.from("announcements").insert(payload);
+      if (res.error) { toast(`Ошибка: ${res.error.message}`); return; }
+      await sbLogAudit(editId ? "Редактирование новости" : "Публикация новости", payload.title);
+      $("adminNewsForm").reset();
+      $("admNewsEditId").value = "";
+      $("admNewsFormTitle").textContent = "📢 Опубликовать объявление или обновление";
+      $("admNewsCancelEditBtn").style.display = "none";
+      await sbLoadAdminData();
+      renderHome();
+      renderChangelog();
+      renderAdminPanel();
+      toast(editId ? "Запись обновлена ✓" : "Объявление опубликовано для всех ✓");
+    });
+
+    // Admin rule editor
+    $("admRuleSearchInput")?.addEventListener("input", renderAdminRuleSearch);
+    $("admRuleResetFormBtn")?.addEventListener("click", () => {
+      $("adminRuleForm").reset();
+      $("admRuleUid").value = "";
+    });
+    $("adminRuleForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!sb) return;
+      const existingUid = $("admRuleUid").value.trim();
+      const pageTitle = $("admRulePage").value;
+      const pg = PAGES_BY_TITLE.get(pageTitle);
+      const isEdit = Boolean(existingUid && BASE_RULES.some((r) => r.u === existingUid));
+      const uid = existingUid || `custom_${Date.now()}_${Math.random().toString(16).slice(2, 6)}`;
+      const payload = {
+        rule_uid: uid,
+        action: existingUid ? (isEdit ? "edit" : "add") : "add",
+        page_title: pageTitle,
+        category: pg?.category || "Правила сервера",
+        code: $("admRuleCode").value.trim(),
+        title: $("admRuleTitle").value.trim(),
+        body: $("admRuleBody").value.trim(),
+        sanction: $("admRuleSanction").value.trim(),
+        updated_by: state.userName,
+        updated_at: new Date().toISOString(),
+      };
+      const { error } = await sb.from("rule_overrides").upsert(payload);
+      if (error) { toast(`Ошибка: ${error.message}`); return; }
+      await sbLogAudit(payload.action === "add" ? "Добавление правила" : "Правка правила", `${pageTitle} ${payload.code}`);
+      $("adminRuleForm").reset();
+      $("admRuleUid").value = "";
+      await sbLoadAdminData();
+      applyRuleOverridesToData();
+      buildIndex();
+      renderHome();
+      renderAdminPanel();
+      toast("Правило сохранено для всех игроков ✓");
+    });
+
+    // Admin portal settings & audit log
+    $("adminSiteSettingsForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!sb) return;
+      const rows = [
+        { key: "applications_open", value: Boolean($("admSetAppsOpen").checked), updated_at: new Date().toISOString() },
+        { key: "banner_enabled", value: Boolean($("admSetBannerEnabled").checked), updated_at: new Date().toISOString() },
+        { key: "banner_text", value: $("admSetBannerText").value.trim(), updated_at: new Date().toISOString() },
+        { key: "banner_style", value: $("admSetBannerStyle").value || "info", updated_at: new Date().toISOString() },
+        { key: "welcome_note", value: $("admSetWelcomeNote").value.trim(), updated_at: new Date().toISOString() },
+      ];
+      const { error } = await sb.from("site_settings").upsert(rows);
+      if (error) { toast(`Ошибка: ${error.message}`); return; }
+      await sbLogAudit("Настройки портала", "Обновлены глобальные параметры сайта");
+      await sbLoadAdminData();
+      applySiteBanner();
+      renderHome();
+      renderApplyPanel();
+      renderAdminPortalTab();
+      toast("Настройки портала сохранены для всех ✓");
+    });
+    $("adminClearAuditBtn")?.addEventListener("click", async () => {
+      if (!sb || !cloudAuditLog.length || !confirm("Очистить весь журнал действий?")) return;
+      const ids = cloudAuditLog.map((x) => x.id);
+      const { error } = await sb.from("admin_audit_log").delete().in("id", ids);
+      if (error) { toast(`Ошибка: ${error.message}`); return; }
+      await sbLoadAdminData();
+      renderAdminPortalTab();
+      toast("Журнал очищен");
     });
     $("adminExportBtn")?.addEventListener("click", () => {
-      const payload = JSON.stringify({ exportedAt: new Date().toISOString(), accounts, applications }, null, 2);
+      const payload = JSON.stringify(
+        {
+          exportedAt: new Date().toISOString(),
+          accounts,
+          applications,
+          announcements: cloudAnnouncements,
+          ruleOverrides: cloudRuleOverrides,
+          siteSettings: cloudSiteSettings,
+          auditLog: cloudAuditLog,
+        },
+        null,
+        2
+      );
       const blob = new Blob([payload], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -3278,7 +3884,7 @@
       a.download = `gsrp-codex-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      toast("База аккаунтов и заявок экспортирована ✓");
+      toast("Полный бэкап портала экспортирован ✓");
     });
     $("adminImportInput")?.addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
@@ -3549,9 +4155,11 @@
         }
       }
       if (sb) {
-        await sbSyncSession();
+        await Promise.all([sbLoadPublicPortalData(), sbSyncSession()]);
+        applyRuleOverridesToData();
       }
       buildIndex();
+      applySiteBanner();
       populateSearchCats();
       populateFactionUI();
       initQuizOptions();
