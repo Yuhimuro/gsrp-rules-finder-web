@@ -4642,9 +4642,7 @@
         </div>
         <div class="panel">
           <div class="panel-title"><span>О себе</span></div>
-          <div style="font-size:13.5px; color:${p.bio ? "var(--text-muted)" : "var(--text-dim)"}; white-space:pre-wrap; line-height:1.55;">
-            ${p.bio ? esc(p.bio) : (canEdit ? "Пока пусто. Нажми «Редактировать», чтобы рассказать о себе и указать контакты." : "Пользователь пока ничего не указал о себе.")}
-          </div>
+          <div style="font-size:13.5px; color:${p.bio ? "var(--text-muted)" : "var(--text-dim)"}; white-space:pre-wrap; line-height:1.55;">${p.bio ? esc(p.bio) : (canEdit ? "Пока пусто. Нажми «Редактировать», чтобы рассказать о себе и указать контакты." : "Пользователь пока ничего не указал о себе.")}</div>
         </div>
       </div>
     `;
