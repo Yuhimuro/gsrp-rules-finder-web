@@ -183,8 +183,7 @@
   let accounts = loadAccounts();
   let currentUserId = loadSessionId();
   let applications = loadApplications();
-  let adminConfig = loadAdminConfig();
-  let isAdmin = loadAdminSession();
+  let isAdmin = Boolean(currentUserId && accounts[currentUserId]?.isAdmin);
   let adminFilter = "pending";
   let pendingScreenshotDataUrl = "";
   let state = loadState();
@@ -249,35 +248,8 @@
     }
   }
 
-  function loadAdminConfig() {
-    try {
-      const raw = localStorage.getItem(ADMIN_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch (_) {}
-    return null;
-  }
-
-  function saveAdminConfig(cfg) {
-    adminConfig = cfg;
-    try {
-      if (cfg) localStorage.setItem(ADMIN_KEY, JSON.stringify(cfg));
-      else localStorage.removeItem(ADMIN_KEY);
-    } catch (_) {}
-  }
-
-  function loadAdminSession() {
-    try {
-      return localStorage.getItem(ADMIN_SESSION_KEY) === "1" && Boolean(loadAdminConfig());
-    } catch (_) {}
-    return false;
-  }
-
-  function setAdminSession(active) {
-    isAdmin = Boolean(active && adminConfig);
-    try {
-      if (isAdmin) localStorage.setItem(ADMIN_SESSION_KEY, "1");
-      else localStorage.removeItem(ADMIN_SESSION_KEY);
-    } catch (_) {}
+  function syncAdminFlag() {
+    isAdmin = Boolean(currentUserId && accounts[currentUserId]?.isAdmin);
   }
 
   function compressImageToDataUrl(file) {
@@ -1272,8 +1244,13 @@
     });
 
     $("headerUserName").textContent = state.userName;
-    $("headerUserRole").textContent = fac.short;
-    $("headerUserRole").style.color = fac.color;
+    if (isAdmin) {
+      $("headerUserRole").textContent = "Администратор";
+      $("headerUserRole").style.color = "#eab308";
+    } else {
+      $("headerUserRole").textContent = fac.short;
+      $("headerUserRole").style.color = fac.color;
+    }
     const authBtn = $("headerAuthBtn");
     if (isLogged) {
       authBtn.textContent = "Выйти";
@@ -2284,6 +2261,7 @@
 
   function activateAccount(accId) {
     saveSessionId(accId);
+    syncAdminFlag();
     state = loadState();
     buildSidebar();
     syncSettingsUI();
@@ -2293,7 +2271,9 @@
 
   function logoutAccount() {
     saveSessionId("");
+    syncAdminFlag();
     state = loadState();
+    if (currentView === "admin") showView("home");
     buildSidebar();
     syncSettingsUI();
     renderHome();
@@ -2362,72 +2342,12 @@
   }
 
   function renderAdminAccessBox() {
-    const host = $("adminAccessBody");
-    const openBtn = $("openAdminPanelBtn");
-    if (!host) return;
-    if (isAdmin) {
-      openBtn.style.display = "inline-flex";
-      const pend = applications.filter((a) => a.status === "pending").length;
-      host.innerHTML = `<div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
-        <span style="font-size:13px; color:#86efac; font-weight:600;">✅ Режим администратора активен • Новых заявок: ${pend}</span>
-        <button class="btn btn-sm btn-ghost" id="settingsAdminLogoutBtn">Выйти из админ-режима</button>
-      </div>`;
-      $("settingsAdminLogoutBtn")?.addEventListener("click", () => {
-        setAdminSession(false);
-        buildSidebar();
-        syncSettingsUI();
-        if (currentView === "admin") showView("settings");
-        toast("Ты вышел из режима администратора");
-      });
-      return;
-    }
-    openBtn.style.display = "none";
-    if (!adminConfig) {
-      host.innerHTML = `<p style="margin:0 0 10px; font-size:13px; color:var(--text-muted);">
-        Пароль администратора ещё не задан на этом устройстве. Задай его (пароль хранится только как salted SHA-256 в браузере, в публичный GitHub не попадает):
-      </p>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <input class="text-ctrl" id="adminSetupPass" type="password" placeholder="Новый пароль админа (от 4 символов)" style="flex:1; min-width:220px;" />
-        <button class="btn btn-accent" id="adminSetupBtn">Задать и войти</button>
-      </div>`;
-      $("adminSetupBtn")?.addEventListener("click", async () => {
-        const pw = $("adminSetupPass").value;
-        if (pw.length < 4) {
-          toast("Пароль админа должен быть минимум 4 символа");
-          return;
-        }
-        const salt = randomSalt();
-        const passHash = await hashPassword(pw, salt);
-        saveAdminConfig({ salt, passHash });
-        setAdminSession(true);
-        buildSidebar();
-        syncSettingsUI();
-        toast("Режим администратора настроен и включён ✓");
-      });
-    } else {
-      host.innerHTML = `<div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <input class="text-ctrl" id="adminLoginPass" type="password" placeholder="Пароль администратора" style="flex:1; min-width:200px;" />
-        <button class="btn btn-accent" id="adminLoginBtn">Войти как админ</button>
-      </div>`;
-      $("adminLoginBtn")?.addEventListener("click", async () => {
-        const pw = $("adminLoginPass").value;
-        const h = await hashPassword(pw, adminConfig.salt);
-        if (h !== adminConfig.passHash) {
-          toast("Неверный пароль администратора");
-          return;
-        }
-        setAdminSession(true);
-        buildSidebar();
-        syncSettingsUI();
-        toast("Вход администратора выполнен ✓");
-      });
-    }
+    // Видимый блок входа в админку полностью убран — админ входит через обычный «Войти»
   }
 
   function renderAdminPanel() {
     if (!isAdmin) {
-      showView("settings");
-      toast("Сначала войди в режим администратора в Настройках");
+      showView("home");
       return;
     }
     document.querySelectorAll("[data-admin-flt]").forEach((b) => {
@@ -2599,6 +2519,7 @@
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <strong style="font-size:14.5px;">${esc(a.nick)}</strong>
+              ${a.isAdmin ? `<span class="app-status-badge app-status-pending">🛡 АДМИН</span>` : ""}
               ${isBanned ? `<span class="app-status-badge app-status-rejected">🚫 Заблокирован</span>` : ""}
               ${id === currentUserId ? `<span class="chip chip-accent">Текущий</span>` : ""}
             </div>
@@ -2676,6 +2597,10 @@
     accHost.querySelectorAll("[data-adm-del]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.dataset.admDel;
+        if (accounts[id]?.isAdmin && id === currentUserId) {
+          toast("Нельзя удалить собственный аккаунт администратора");
+          return;
+        }
         const name = accounts[id]?.nick || id;
         if (!confirm(`Удалить аккаунт «${name}» и все его заявки?`)) return;
         delete accounts[id];
@@ -2935,13 +2860,52 @@
       toast("Заявка отправлена на рассмотрение администратору ✓");
     });
 
-    // Админ-панель
-    $("openAdminPanelBtn").addEventListener("click", () => showView("admin"));
+    // Админ-панель (вход только через отдельный аккаунт администратора)
     $("adminLogoutBtn").addEventListener("click", () => {
-      setAdminSession(false);
-      buildSidebar();
-      showView("settings");
-      toast("Ты вышел из режима администратора");
+      logoutAccount();
+    });
+    $("adminSetupCloseBtn")?.addEventListener("click", () => {
+      $("adminSetupModal").classList.remove("open");
+      $("adminSetupModal").setAttribute("aria-hidden", "true");
+    });
+    $("adminSetupForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nick = $("admNewNick").value.trim();
+      const pass = $("admNewPass").value;
+      const errEl = $("adminSetupError");
+      errEl.classList.remove("show");
+      if (nick.length < 2 || pass.length < 6) {
+        errEl.textContent = "Укажи логин (от 2 символов) и пароль (от 6 символов).";
+        errEl.classList.add("show");
+        return;
+      }
+      const key = nick.toLowerCase();
+      const salt = randomSalt();
+      const passHash = await hashPassword(pass, salt);
+      accounts[key] = {
+        nick,
+        salt,
+        passHash,
+        isAdmin: true,
+        faction: "civilian",
+        rank: "",
+        createdAt: new Date().toISOString(),
+        data: {
+          theme: state.theme,
+          favorites: [],
+          quizBest: {},
+          quizSeenIds: [],
+          searchLayout: state.searchLayout || "classic",
+          searchHistory: [],
+        },
+      };
+      saveAccounts();
+      $("adminSetupModal").classList.remove("open");
+      $("adminSetupModal").setAttribute("aria-hidden", "true");
+      $("admNewPass").value = "";
+      activateAccount(key);
+      showView("admin");
+      toast(`Аккаунт администратора «${nick}» создан ✓`);
     });
     document.querySelectorAll("[data-admin-flt]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -3185,7 +3149,6 @@
       localStorage.removeItem(ADMIN_SESSION_KEY);
       accounts = {};
       applications = [];
-      adminConfig = null;
       isAdmin = false;
       currentUserId = "";
       state = { ...DEFAULT_STATE };
@@ -3224,6 +3187,15 @@
       renderHome();
       applySearchLayout(state.searchLayout || "classic");
       runSearchUI("");
+      // Скрытый вход для первичной настройки личного аккаунта администратора (?admin=setup)
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("admin") === "setup") {
+        $("adminSetupModal").classList.add("open");
+        $("adminSetupModal").setAttribute("aria-hidden", "false");
+        try {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        } catch (_) {}
+      }
     } catch (err) {
       $("loader").innerHTML = `<div style="color:#fca5a5; text-align:center; padding:24px;">
         Ошибка загрузки базы правил: ${esc(err.message)}<br><small>Открой сайт через локальный сервер или GitHub Pages (не через file://).</small>
