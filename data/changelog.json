@@ -1,10 +1,17 @@
 {
   "app_name": "GSRP Rules Finder",
-  "latest_version": "1.0.0",
-  "released_at": "2026-12-18 23:20:13",
-  "package_url": "https://github.com/Yuhimuro/gsrp-rules-finder-updates/releases/download/v1.0.0/gsrp-update-1.0.0.zip",
-  "sha256": "6d498e3e5c0be801a9e07598fbab15270fd47e7ca23bea58a78576d67ef855d7",
+  "latest_version": "1.0.1",
+  "released_at": "2026-12-31 09:29:08",
+  "package_url": "https://github.com/Yuhimuro/gsrp-rules-finder-updates/releases/download/v1.0.1/gsrp-update-1.0.1.zip",
+  "sha256": "595d0c6311e0bdb299a914ddc4d377c76120cb6aae16824f29423ce9af278231",
   "posts": [
+    {
+      "id": "release:1.0.1:1798702148",
+      "version": "1.0.1",
+      "date": "2026-12-31 09:29:08",
+      "title": "Обновление 1.0.1 — GSRP Codex (сайт + программа)",
+      "text": "• Запущен официальный веб-портал GSRP Codex (https://yuhimuro.github.io/gsrp-rules-finder-web/)\n• Аккаунты игроков с привязкой к фракциям и выбором званий/должностей по каждой фракции\n• Все 68 официальных картинок и карт границ зон (включая ЗОТ и дресс-код) прямо внутри разделов с лайтбоксом\n• Новые Тесты v2: без спойлеров ответов, 6 форматов вопросов, 24 RP-кейса, анти-повтор и разбор ошибок\n• Двойной Умный поиск на сайте: «Классический» и «Диалог с историей» с сохранением запросов\n• ИИ-чат, локальная Ollama и голосовой захват из Discord доступны эксклюзивно в приложении для ПК\n• Исправлено перекрытие названия поиском в шапке и добавлен сброс кэша GitHub Pages\n• Синхронизированы версии сайта и программы для ПК — v1.0.1"
+    },
     {
       "id": "release:1.0.0:1797628813",
       "version": "1.0.0",
