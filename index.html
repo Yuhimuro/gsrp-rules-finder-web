@@ -6,7 +6,7 @@
   <title>GSRP Codex — Кодекс, правила, карты и тесты Genius Sculptor RolePlay</title>
   <meta name="description" content="GSRP Codex — единый портал правил, уставов, законов, карт зон и тестов для Genius Sculptor RolePlay." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23facc15'/%3E%3Cstop offset='1' stop-color='%23b45309'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%230d1424'/%3E%3Cpath d='M32 10l18 7v14c0 12-7.5 20.5-18 24-10.5-3.5-18-12-18-24V17l18-7z' fill='url(%23g)'/%3E%3Ctext x='32' y='40' font-size='18' font-weight='800' text-anchor='middle' fill='%230b1120' font-family='Arial'%3EGS%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=20261231_3" />
+  <link rel="stylesheet" href="style.css?v=20261231_4" />
 </head>
 <body data-theme="gold">
   <div id="loader" class="loader-overlay">
@@ -290,7 +290,7 @@
               ⬆ Импорт базы
               <input type="file" id="adminImportInput" accept="application/json,.json" style="display:none;" />
             </label>
-            <button class="btn btn-sm btn-ghost" id="adminLogoutBtn">Выйти из админки</button>
+            <button class="btn btn-sm btn-ghost" id="adminLogoutBtn">Выйти из аккаунта</button>
           </div>
         </div>
 
@@ -402,15 +402,6 @@
           </form>
         </div>
 
-        <!-- Вход / настройка администратора -->
-        <div class="panel">
-          <div class="panel-title">
-            <span>🛡 Панель администратора (рассмотрение заявок)</span>
-            <button class="btn btn-sm btn-accent" id="openAdminPanelBtn" style="display:none;">Открыть заявки →</button>
-          </div>
-          <div id="adminAccessBody"></div>
-        </div>
-
         <div class="panel">
           <div class="panel-title"><span>🎨 Цветовая тема</span></div>
           <div class="theme-grid" id="themePicker">
@@ -500,6 +491,32 @@
     </div>
   </div>
 
+  <!-- Скрытое окно первичного создания аккаунта администратора (открывается только по ?admin=setup) -->
+  <div class="modal-overlay" id="adminSetupModal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">🛡 Создание аккаунта администратора</h2>
+        <button class="icon-btn" id="adminSetupCloseBtn" aria-label="Закрыть">✕</button>
+      </div>
+      <p style="margin:0 0 12px; font-size:13px; color:var(--text-muted);">
+        Придумай личный логин и пароль администратора. Пароль сохраняется только в твоём браузере как salted SHA-256 и никуда не отправляется.
+        После создания заходи через обычную кнопку <strong>«Войти»</strong> — обычные игроки панель админа не видят.
+      </p>
+      <form id="adminSetupForm">
+        <div class="field" style="margin-bottom:10px;">
+          <label for="admNewNick">Логин (ник) администратора</label>
+          <input class="text-ctrl" id="admNewNick" placeholder="Например: Yuhimuro" required minlength="2" />
+        </div>
+        <div class="field" style="margin-bottom:14px;">
+          <label for="admNewPass">Пароль администратора (от 6 символов)</label>
+          <input class="text-ctrl" id="admNewPass" type="password" placeholder="Надёжный пароль" required minlength="6" />
+        </div>
+        <button class="btn btn-accent" type="submit" style="width:100%;">Создать аккаунт администратора</button>
+      </form>
+      <div class="auth-error" id="adminSetupError"></div>
+    </div>
+  </div>
+
   <!-- Лайтбокс для просмотра карт и картинок -->
   <div class="lightbox" id="imgLightbox" aria-hidden="true">
     <button class="lightbox-close" id="lbCloseBtn" aria-label="Закрыть">✕</button>
@@ -513,6 +530,6 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script src="app.js?v=20261231_3"></script>
+  <script src="app.js?v=20261231_4"></script>
 </body>
 </html>
