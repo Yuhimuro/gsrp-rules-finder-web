@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261231_17" />
+  <link rel="stylesheet" href="style.css?v=20261231_18" />
 </head>
 <body data-theme="slate" data-btn-style="solid" data-radius="medium" data-density="normal" data-surface="default">
   <div id="loader" class="loader-overlay">
@@ -116,7 +116,7 @@
             <div class="creator-head">
               <div class="creator-avatar" aria-hidden="true">AR</div>
               <div>
-                <div class="creator-name">Arkadiy Remnant</div>
+                <button class="creator-name-btn" type="button" id="homeCreatorProfileLink">Arkadiy Remnant</button>
                 <div class="creator-role">Сайт и приложение для ПК</div>
               </div>
             </div>
@@ -327,6 +327,43 @@
           <button class="btn btn-sm btn-ghost" id="changelogRefreshBtn">Обновить</button>
         </div>
         <div id="changelogList"></div>
+      </section>
+
+      <!-- Игроки -->
+      <section class="view" id="view-players">
+        <div class="players-head">
+          <div>
+            <h1 class="page-hero-title">Игроки</h1>
+            <p class="page-sub" style="margin:6px 0 0;">Нажми на любого игрока, чтобы открыть профиль, контакты, статистику и стену.</p>
+          </div>
+          <button class="btn btn-sm btn-ghost" type="button" id="playersRefreshBtn">Обновить</button>
+        </div>
+
+        <div class="panel" style="padding:12px 14px;">
+          <div class="admin-toolbar" style="margin-bottom:0;">
+            <input class="text-ctrl" id="playersSearchInput" placeholder="Поиск по нику, позывному, Discord или званию..." />
+            <select class="select-ctrl" id="playersFactionFilter">
+              <option value="all">Все фракции</option>
+            </select>
+            <span id="playersCountLbl" style="font-size:12.5px; color:var(--text-dim); white-space:nowrap;"></span>
+          </div>
+        </div>
+
+        <div class="players-grid" id="playersGrid"></div>
+      </section>
+
+      <!-- Профиль игрока -->
+      <section class="view" id="view-profile">
+        <div class="profile-topbar">
+          <button class="btn btn-sm btn-ghost" type="button" id="profileBackBtn">← К игрокам</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-sm btn-ghost" type="button" id="profileCopyLinkBtn">Копировать ссылку</button>
+            <button class="btn btn-sm btn-ghost" type="button" id="profileEditToggleBtn" style="display:none;">Редактировать</button>
+            <button class="btn btn-sm btn-accent" type="button" id="profileKudosBtn" style="display:none;">+rep</button>
+          </div>
+        </div>
+
+        <div id="profileContent"></div>
       </section>
 
       <!-- Панель администратора -->
@@ -952,7 +989,7 @@
 
   <div class="toast" id="toast"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase_config.js?v=20261231_17"></script>
-  <script src="app.js?v=20261231_17"></script>
+  <script src="supabase_config.js?v=20261231_18"></script>
+  <script src="app.js?v=20261231_18"></script>
 </body>
 </html>
