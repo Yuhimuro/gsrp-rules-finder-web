@@ -10,6 +10,9 @@
   const STORAGE_KEY = "gsrp_web_state_v1";
   const ACCOUNTS_KEY = "gsrp_web_accounts_v1";
   const SESSION_KEY = "gsrp_web_session_v1";
+  const APPLICATIONS_KEY = "gsrp_web_applications_v1";
+  const ADMIN_KEY = "gsrp_web_admin_v1";
+  const ADMIN_SESSION_KEY = "gsrp_web_admin_session_v1";
 
   const FACTIONS = [
     {
@@ -179,8 +182,12 @@
   // Global app state
   let accounts = loadAccounts();
   let currentUserId = loadSessionId();
+  let applications = loadApplications();
+  let adminConfig = loadAdminConfig();
+  let isAdmin = loadAdminSession();
+  let adminFilter = "pending";
+  let pendingScreenshotDataUrl = "";
   let state = loadState();
-  let regSelectedFaction = "civilian";
   let DATA = { pages: [], rules: [], exported_at: "", app_version: "1.0.0" };
   let IMAGES = { logo: "", pages: {} };
   let lbItems = [];
@@ -219,6 +226,86 @@
     try {
       localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
     } catch (_) {}
+  }
+
+  function loadApplications() {
+    try {
+      const raw = localStorage.getItem(APPLICATIONS_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        return Array.isArray(arr) ? arr : [];
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  function saveApplications() {
+    try {
+      localStorage.setItem(APPLICATIONS_KEY, JSON.stringify(applications));
+      return true;
+    } catch (e) {
+      toast("Хранилище браузера переполнено — удали старые заявки или выбери картинку меньше");
+      return false;
+    }
+  }
+
+  function loadAdminConfig() {
+    try {
+      const raw = localStorage.getItem(ADMIN_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return null;
+  }
+
+  function saveAdminConfig(cfg) {
+    adminConfig = cfg;
+    try {
+      if (cfg) localStorage.setItem(ADMIN_KEY, JSON.stringify(cfg));
+      else localStorage.removeItem(ADMIN_KEY);
+    } catch (_) {}
+  }
+
+  function loadAdminSession() {
+    try {
+      return localStorage.getItem(ADMIN_SESSION_KEY) === "1" && Boolean(loadAdminConfig());
+    } catch (_) {}
+    return false;
+  }
+
+  function setAdminSession(active) {
+    isAdmin = Boolean(active && adminConfig);
+    try {
+      if (isAdmin) localStorage.setItem(ADMIN_SESSION_KEY, "1");
+      else localStorage.removeItem(ADMIN_SESSION_KEY);
+    } catch (_) {}
+  }
+
+  function compressImageToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Не удалось прочитать файл"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("Файл не является корректным изображением"));
+        img.onload = () => {
+          const maxW = 1100;
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          if (w > maxW) {
+            h = Math.round((h * maxW) / w);
+            w = maxW;
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL("image/jpeg", 0.78));
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   function loadSessionId() {
@@ -839,12 +926,14 @@
   function buildSidebar() {
     const sb = $("sidebar");
     const favCount = state.favorites.length;
+    const pendingAppsCnt = applications.filter((a) => a.status === "pending").length;
     const mainItems = [
       { id: "home", ic: "🏠", lbl: "Главная" },
       { id: "search", ic: "🔍", lbl: "Умный поиск" },
       { id: "quiz", ic: "📝", lbl: "Тесты" },
       { id: "favorites", ic: "⭐", lbl: "Избранное", badge: favCount ? String(favCount) : "" },
       { id: "changelog", ic: "📢", lbl: "Изменения" },
+      ...(isAdmin ? [{ id: "admin", ic: "🛡", lbl: "Заявки (Админ)", badge: pendingAppsCnt ? String(pendingAppsCnt) : "" }] : []),
       { id: "settings", ic: "⚙", lbl: "Настройки" },
     ];
 
@@ -951,6 +1040,8 @@
     if (name === "favorites") renderFavorites();
     if (name === "changelog") renderChangelog();
     if (name === "home") renderHome();
+    if (name === "admin") renderAdminPanel();
+    if (name === "settings") syncSettingsUI();
   }
 
   function renderDocGallery(pageTitle) {
@@ -2153,22 +2244,11 @@
     if (sel) {
       sel.innerHTML = FACTIONS.map((f) => `<option value="${f.id}">${f.icon} ${esc(f.name)}</option>`).join("");
     }
-    populateRankSelect($("regRank"), regSelectedFaction, "");
-    const grid = $("regFactionGrid");
-    if (grid) {
-      grid.innerHTML = FACTIONS.map(
-        (f) => `<button type="button" class="faction-pick ${f.id === regSelectedFaction ? "active" : ""}" data-fac-pick="${f.id}" style="--fac-color:${f.color}">
-          <span class="fac-dot"></span><span>${f.icon} ${esc(f.name)}</span>
-        </button>`
-      ).join("");
-      grid.querySelectorAll("[data-fac-pick]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          regSelectedFaction = btn.dataset.facPick;
-          grid.querySelectorAll("[data-fac-pick]").forEach((b) => b.classList.toggle("active", b === btn));
-          populateRankSelect($("regRank"), regSelectedFaction, "");
-          $("regRankWrap").style.display = regSelectedFaction === "civilian" ? "none" : "flex";
-        });
-      });
+    const appSel = $("applyFaction");
+    if (appSel) {
+      const nonCiv = FACTIONS.filter((f) => f.id !== "civilian");
+      appSel.innerHTML = nonCiv.map((f) => `<option value="${f.id}">${f.icon} ${esc(f.name)}</option>`).join("");
+      populateRankSelect($("applyRank"), appSel.value, "");
     }
   }
 
@@ -2232,50 +2312,384 @@
           <span style="font-size:15px; font-weight:800;">${esc(state.userName)}</span>
           <span class="fac-badge" style="color:${fac.color}; border-color:${fac.color}55;">${fac.icon} ${esc(fac.name)}${state.rank ? " • " + esc(state.rank) : ""}</span>
         </div>`
-      : `<div style="color:var(--text-muted); font-size:13px;">Сейчас активен гостевой режим (<strong>Гражданский</strong>). Войди или зарегистрируйся, чтобы закрепить аккаунт за фракцией и сохранять избранное отдельно.</div>`;
+      : `<div style="color:var(--text-muted); font-size:13px;">Сейчас активен гостевой режим (<strong>Гражданский</strong>). Войди или зарегистрируйся, чтобы подать заявку на фракцию и сохранять избранное.</div>`;
 
-    const ids = Object.keys(accounts);
+    // Чужие аккаунты и удаление скрыты от обычных игроков (только в Админ-панели!)
     const wrap = $("savedAccountsWrap");
-    if (!ids.length) {
+    if (!isAdmin) {
       wrap.innerHTML = "";
       return;
     }
-    wrap.innerHTML = `<div style="font-size:12px; font-weight:700; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.06em; margin-top:6px;">Аккаунты на этом устройстве (${ids.length})</div>` +
-      ids.map((id) => {
+    const cnt = Object.keys(accounts).length;
+    wrap.innerHTML = `<div style="font-size:12.5px; color:var(--accent);">🛡 Управление всей базой аккаунтов (${cnt} шт.), удаление, сброс паролей и блокировки доступны в <strong>Админ-панели</strong>.</div>`;
+  }
+
+  function renderApplyPanel() {
+    const isLogged = Boolean(currentUserId && accounts[currentUserId]);
+    $("applyGuestNotice").style.display = isLogged ? "none" : "block";
+    $("factionApplyForm").style.display = isLogged ? "block" : "none";
+    const badge = $("applyMyStatusBadge");
+    const lastBox = $("applyLastResult");
+    if (!isLogged) {
+      badge.innerHTML = "";
+      lastBox.innerHTML = "";
+      return;
+    }
+    const mine = applications.filter((a) => a.accountId === currentUserId).sort((a, b) => b.createdAt - a.createdAt);
+    const latest = mine[0];
+    if (!latest) {
+      badge.innerHTML = `<span class="chip">Заявок пока нет</span>`;
+      lastBox.innerHTML = "";
+      return;
+    }
+    const fac = getFaction(latest.faction);
+    if (latest.status === "pending") {
+      badge.innerHTML = `<span class="app-status-badge app-status-pending">⏳ На рассмотрении</span>`;
+      lastBox.innerHTML = `<div class="panel" style="padding:10px 12px; margin:0; background:var(--bg-input); border-left:3px solid var(--accent-line); font-size:12.5px;">
+        Твоя заявка в <strong>${esc(fac.name)} (${esc(latest.rank)})</strong> от ${esc(new Date(latest.createdAt).toLocaleString("ru-RU"))} ждёт проверки администратором. Ник Unturned: <strong>${esc(latest.unturnedNick)}</strong>.
+      </div>`;
+    } else if (latest.status === "approved") {
+      badge.innerHTML = `<span class="app-status-badge app-status-approved">✅ Одобрено</span>`;
+      lastBox.innerHTML = `<div class="panel" style="padding:10px 12px; margin:0; background:var(--green-soft); font-size:12.5px;">
+        Заявка в <strong>${esc(fac.name)} (${esc(latest.rank)})</strong> одобрена!${latest.adminNote ? ` Комментарий: ${esc(latest.adminNote)}` : ""}
+      </div>`;
+    } else {
+      badge.innerHTML = `<span class="app-status-badge app-status-rejected">❌ Отклонено</span>`;
+      lastBox.innerHTML = `<div class="panel" style="padding:10px 12px; margin:0; background:var(--red-soft); color:var(--red-fg); font-size:12.5px;">
+        Последняя заявка отклонена.${latest.adminNote ? ` Причина: ${esc(latest.adminNote)}` : " Можно подать новую заявку ниже."}
+      </div>`;
+    }
+  }
+
+  function renderAdminAccessBox() {
+    const host = $("adminAccessBody");
+    const openBtn = $("openAdminPanelBtn");
+    if (!host) return;
+    if (isAdmin) {
+      openBtn.style.display = "inline-flex";
+      const pend = applications.filter((a) => a.status === "pending").length;
+      host.innerHTML = `<div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+        <span style="font-size:13px; color:#86efac; font-weight:600;">✅ Режим администратора активен • Новых заявок: ${pend}</span>
+        <button class="btn btn-sm btn-ghost" id="settingsAdminLogoutBtn">Выйти из админ-режима</button>
+      </div>`;
+      $("settingsAdminLogoutBtn")?.addEventListener("click", () => {
+        setAdminSession(false);
+        buildSidebar();
+        syncSettingsUI();
+        if (currentView === "admin") showView("settings");
+        toast("Ты вышел из режима администратора");
+      });
+      return;
+    }
+    openBtn.style.display = "none";
+    if (!adminConfig) {
+      host.innerHTML = `<p style="margin:0 0 10px; font-size:13px; color:var(--text-muted);">
+        Пароль администратора ещё не задан на этом устройстве. Задай его (пароль хранится только как salted SHA-256 в браузере, в публичный GitHub не попадает):
+      </p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <input class="text-ctrl" id="adminSetupPass" type="password" placeholder="Новый пароль админа (от 4 символов)" style="flex:1; min-width:220px;" />
+        <button class="btn btn-accent" id="adminSetupBtn">Задать и войти</button>
+      </div>`;
+      $("adminSetupBtn")?.addEventListener("click", async () => {
+        const pw = $("adminSetupPass").value;
+        if (pw.length < 4) {
+          toast("Пароль админа должен быть минимум 4 символа");
+          return;
+        }
+        const salt = randomSalt();
+        const passHash = await hashPassword(pw, salt);
+        saveAdminConfig({ salt, passHash });
+        setAdminSession(true);
+        buildSidebar();
+        syncSettingsUI();
+        toast("Режим администратора настроен и включён ✓");
+      });
+    } else {
+      host.innerHTML = `<div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <input class="text-ctrl" id="adminLoginPass" type="password" placeholder="Пароль администратора" style="flex:1; min-width:200px;" />
+        <button class="btn btn-accent" id="adminLoginBtn">Войти как админ</button>
+      </div>`;
+      $("adminLoginBtn")?.addEventListener("click", async () => {
+        const pw = $("adminLoginPass").value;
+        const h = await hashPassword(pw, adminConfig.salt);
+        if (h !== adminConfig.passHash) {
+          toast("Неверный пароль администратора");
+          return;
+        }
+        setAdminSession(true);
+        buildSidebar();
+        syncSettingsUI();
+        toast("Вход администратора выполнен ✓");
+      });
+    }
+  }
+
+  function renderAdminPanel() {
+    if (!isAdmin) {
+      showView("settings");
+      toast("Сначала войди в режим администратора в Настройках");
+      return;
+    }
+    document.querySelectorAll("[data-admin-flt]").forEach((b) => {
+      const active = b.dataset.adminFlt === adminFilter;
+      b.className = active ? "btn btn-sm btn-accent" : "btn btn-sm btn-ghost";
+    });
+    const listHost = $("adminAppsList");
+    const filtered = applications
+      .filter((a) => adminFilter === "all" || a.status === adminFilter)
+      .sort((a, b) => b.createdAt - a.createdAt);
+
+    if (!filtered.length) {
+      listHost.innerHTML = `<div class="panel empty-state">Заявок в этой категории пока нет.</div>`;
+    } else {
+      listHost.innerHTML = filtered
+        .map((a) => {
+          const fac = getFaction(a.faction);
+          const stBadge =
+            a.status === "pending"
+              ? `<span class="app-status-badge app-status-pending">⏳ На рассмотрении</span>`
+              : a.status === "approved"
+              ? `<span class="app-status-badge app-status-approved">✅ Одобрено</span>`
+              : `<span class="app-status-badge app-status-rejected">❌ Отклонено</span>`;
+          return `<div class="admin-app-card">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                <strong style="font-size:15px;">${esc(a.accountNick)}</strong>
+                ${stBadge}
+                <span style="font-size:11.5px; color:var(--text-dim);">${esc(new Date(a.createdAt).toLocaleString("ru-RU"))}</span>
+              </div>
+              <div style="font-size:13px; margin-bottom:5px;">
+                Заявка в: <span class="fac-badge" style="color:${fac.color}; border-color:${fac.color}55;">${fac.icon} ${esc(fac.name)} • ${esc(a.rank)}</span>
+              </div>
+              <div style="font-size:13px; color:var(--text-muted); margin-bottom:4px;">Ник в Unturned: <strong style="color:var(--text);">${esc(a.unturnedNick)}</strong></div>
+              ${a.comment ? `<div style="font-size:12.5px; color:var(--text-muted); margin-bottom:8px;">Комментарий: «${esc(a.comment)}»</div>` : ""}
+              ${a.adminNote ? `<div style="font-size:12px; color:var(--accent); margin-bottom:8px;">Ответ админа: ${esc(a.adminNote)}</div>` : ""}
+              ${
+                a.status === "pending"
+                  ? `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center;">
+                      <input class="text-ctrl" data-note-for="${esc(a.id)}" placeholder="Комментарий / причина (необязательно)" style="flex:1; min-width:190px;" />
+                      <button class="btn btn-sm btn-accent" data-approve="${esc(a.id)}">✅ Одобрить</button>
+                      <button class="btn btn-sm btn-danger" data-reject="${esc(a.id)}">❌ Отклонить</button>
+                    </div>`
+                  : `<div style="margin-top:8px;"><button class="btn btn-sm btn-danger" data-del-app="${esc(a.id)}">🗑 Удалить из истории</button></div>`
+              }
+            </div>
+            <div>
+              ${
+                a.screenshot
+                  ? `<button type="button" class="admin-shot-btn" data-zoom-shot="${esc(a.id)}">
+                      <img class="admin-shot-img" src="${a.screenshot}" alt="Скриншот ${esc(a.unturnedNick)}" />
+                      <div class="admin-shot-cap">🔍 Открыть скриншот</div>
+                    </button>`
+                  : `<div style="font-size:12px; color:var(--text-dim);">Без скриншота</div>`
+              }
+            </div>
+          </div>`;
+        })
+        .join("");
+
+      listHost.querySelectorAll("[data-zoom-shot]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const item = applications.find((x) => x.id === btn.dataset.zoomShot);
+          if (item?.screenshot) {
+            openLightbox([{ src: item.screenshot, caption: `${item.accountNick} • Ник в Unturned: ${item.unturnedNick}` }], 0, "Скриншот заявки");
+          }
+        });
+      });
+
+      listHost.querySelectorAll("[data-approve]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.approve;
+          const app = applications.find((x) => x.id === id);
+          if (!app) return;
+          const noteEl = listHost.querySelector(`[data-note-for="${CSS.escape(id)}"]`);
+          app.status = "approved";
+          app.adminNote = noteEl ? noteEl.value.trim() : "";
+          app.reviewedAt = Date.now();
+          if (accounts[app.accountId]) {
+            accounts[app.accountId].faction = app.faction;
+            accounts[app.accountId].rank = app.rank;
+            saveAccounts();
+            if (currentUserId === app.accountId) {
+              state = loadState();
+            }
+          }
+          saveApplications();
+          buildSidebar();
+          renderHome();
+          renderAdminPanel();
+          toast(`Заявка ${app.accountNick} одобрена (${getFaction(app.faction).short} • ${app.rank}) ✓`);
+        });
+      });
+
+      listHost.querySelectorAll("[data-reject]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.reject;
+          const app = applications.find((x) => x.id === id);
+          if (!app) return;
+          const noteEl = listHost.querySelector(`[data-note-for="${CSS.escape(id)}"]`);
+          app.status = "rejected";
+          app.adminNote = noteEl ? noteEl.value.trim() : "";
+          app.reviewedAt = Date.now();
+          saveApplications();
+          buildSidebar();
+          renderAdminPanel();
+          toast(`Заявка ${app.accountNick} отклонена`);
+        });
+      });
+
+      listHost.querySelectorAll("[data-del-app]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          applications = applications.filter((x) => x.id !== btn.dataset.delApp);
+          saveApplications();
+          buildSidebar();
+          renderAdminPanel();
+        });
+      });
+    }
+
+    const accIdsAll = Object.keys(accounts);
+    const pendingCnt = applications.filter((a) => a.status === "pending").length;
+    const fracMembersCnt = accIdsAll.filter((id) => accounts[id].faction && accounts[id].faction !== "civilian").length;
+    const bannedCnt = accIdsAll.filter((id) => accounts[id].banned).length;
+    $("adminStatsRow").innerHTML = `
+      <div class="stat-chip"><span class="stat-val">${accIdsAll.length}</span><span class="stat-lbl">всего аккаунтов</span></div>
+      <div class="stat-chip"><span class="stat-val">${pendingCnt}</span><span class="stat-lbl">новых заявок</span></div>
+      <div class="stat-chip"><span class="stat-val">${fracMembersCnt}</span><span class="stat-lbl">во фракциях</span></div>
+      <div class="stat-chip"><span class="stat-val">${bannedCnt}</span><span class="stat-lbl">заблокировано</span></div>
+    `;
+
+    // Populate faction filter select once
+    const ff = $("adminAccFacFilter");
+    if (ff && ff.options.length <= 1) {
+      ff.innerHTML = `<option value="all">Все фракции</option>` +
+        FACTIONS.map((f) => `<option value="${f.id}">${f.icon} ${esc(f.name)}</option>`).join("");
+    }
+
+    // Full Accounts Database table for Admin
+    const accHost = $("adminAccountsList");
+    const qAcc = normalizeText($("adminAccSearch")?.value || "");
+    const fAcc = ff?.value || "all";
+    const ids = accIdsAll.filter((id) => {
+      const a = accounts[id];
+      if (fAcc !== "all" && (a.faction || "civilian") !== fAcc) return false;
+      if (qAcc && !normalizeText(`${a.nick} ${a.rank || ""} ${getFaction(a.faction).name}`).includes(qAcc)) return false;
+      return true;
+    });
+    $("adminAccCountLbl").textContent = `Показано: ${ids.length} из ${accIdsAll.length}`;
+
+    if (!ids.length) {
+      accHost.innerHTML = `<div style="color:var(--text-muted); font-size:13px;">Аккаунты не найдены.</div>`;
+      return;
+    }
+    accHost.innerHTML = ids
+      .map((id) => {
         const a = accounts[id];
-        const af = getFaction(a.faction);
-        const cur = id === currentUserId;
-        return `<div class="account-row ${cur ? "current" : ""}">
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <strong>${esc(a.nick)}</strong>
-            <span class="fac-badge" style="color:${af.color}; border-color:${af.color}55;">${af.icon} ${esc(af.short)}${a.rank ? " • " + esc(a.rank) : ""}</span>
+        const facOpts = FACTIONS.map((f) => `<option value="${f.id}" ${f.id === (a.faction || "civilian") ? "selected" : ""}>${f.icon} ${esc(f.short)}</option>`).join("");
+        const fac = getFaction(a.faction);
+        const rankOpts = fac.ranks.length
+          ? [`<option value="">— Звание —</option>`, ...fac.ranks.map((r) => `<option value="${esc(r)}" ${r === a.rank ? "selected" : ""}>${esc(r)}</option>`)].join("")
+          : `<option value="">Гражданский</option>`;
+        const regDate = a.createdAt ? new Date(a.createdAt).toLocaleDateString("ru-RU") : "—";
+        const favCnt = (a.data?.favorites || []).length;
+        const quizBestVals = Object.values(a.data?.quizBest || {});
+        const bestQuiz = quizBestVals.length ? `${Math.max(...quizBestVals)}%` : "—";
+        const isBanned = Boolean(a.banned);
+        return `<div class="account-row" style="flex-direction:column; align-items:stretch; gap:8px; ${isBanned ? "border-color:rgba(239,68,68,0.5);" : ""}">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong style="font-size:14.5px;">${esc(a.nick)}</strong>
+              ${isBanned ? `<span class="app-status-badge app-status-rejected">🚫 Заблокирован</span>` : ""}
+              ${id === currentUserId ? `<span class="chip chip-accent">Текущий</span>` : ""}
+            </div>
+            <div style="font-size:11.5px; color:var(--text-dim);">Регистрация: ${esc(regDate)} • Избранное: ${favCnt} • Лучший тест: ${bestQuiz}</div>
           </div>
-          <div style="display:flex; gap:6px;">
-            ${cur ? `<span class="chip chip-accent">Активен</span>` : `<button class="btn btn-sm btn-ghost" data-acc-switch="${esc(id)}">Переключиться</button>`}
-            <button class="btn btn-sm btn-danger" data-acc-del="${esc(id)}" title="Удалить аккаунт">🗑</button>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <select class="select-ctrl" data-adm-fac="${esc(id)}" style="padding:5px 8px; font-size:12px;">${facOpts}</select>
+              <select class="select-ctrl" data-adm-rank="${esc(id)}" style="padding:5px 8px; font-size:12px;">${rankOpts}</select>
+              <button class="btn btn-sm btn-accent" data-adm-save="${esc(id)}">Сохранить роль</button>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-sm btn-ghost" data-adm-resetpw="${esc(id)}" title="Сбросить пароль">🔑 Пароль</button>
+              <button class="btn btn-sm btn-ghost" data-adm-ban="${esc(id)}">${isBanned ? "✅ Разбанить" : "🚫 Бан"}</button>
+              <button class="btn btn-sm btn-danger" data-adm-del="${esc(id)}" title="Удалить аккаунт и его заявки">🗑 Удалить</button>
+            </div>
           </div>
         </div>`;
-      }).join("");
+      })
+      .join("");
 
-    wrap.querySelectorAll("[data-acc-switch]").forEach((b) => {
-      b.addEventListener("click", () => {
-        activateAccount(b.dataset.accSwitch);
-        toast(`Вход выполнен: ${state.userName}`);
+    accHost.querySelectorAll("[data-adm-fac]").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        const id = sel.dataset.admFac;
+        const rSel = accHost.querySelector(`[data-adm-rank="${CSS.escape(id)}"]`);
+        populateRankSelect(rSel, sel.value, "");
       });
     });
-    wrap.querySelectorAll("[data-acc-del]").forEach((b) => {
-      b.addEventListener("click", () => {
-        const id = b.dataset.accDel;
-        delete accounts[id];
+    accHost.querySelectorAll("[data-adm-save]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.admSave;
+        const fSel = accHost.querySelector(`[data-adm-fac="${CSS.escape(id)}"]`);
+        const rSel = accHost.querySelector(`[data-adm-rank="${CSS.escape(id)}"]`);
+        accounts[id].faction = fSel.value || "civilian";
+        accounts[id].rank = accounts[id].faction === "civilian" ? "" : rSel.value;
         saveAccounts();
-        if (id === currentUserId) {
+        if (currentUserId === id) state = loadState();
+        buildSidebar();
+        renderHome();
+        renderAdminPanel();
+        toast(`Роль обновлена: ${accounts[id].nick} ✓`);
+      });
+    });
+    accHost.querySelectorAll("[data-adm-resetpw]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.admResetpw;
+        const newPw = prompt(`Новый пароль для «${accounts[id].nick}» (минимум 4 символа):`);
+        if (newPw === null) return;
+        if (newPw.length < 4) {
+          toast("Пароль должен быть минимум 4 символа");
+          return;
+        }
+        const salt = randomSalt();
+        accounts[id].salt = salt;
+        accounts[id].passHash = await hashPassword(newPw, salt);
+        saveAccounts();
+        toast(`Пароль для «${accounts[id].nick}» изменён ✓`);
+      });
+    });
+    accHost.querySelectorAll("[data-adm-ban]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.admBan;
+        accounts[id].banned = !accounts[id].banned;
+        saveAccounts();
+        if (accounts[id].banned && currentUserId === id) {
+          saveSessionId("");
+          state = loadState();
+          buildSidebar();
+          renderHome();
+        }
+        renderAdminPanel();
+        toast(accounts[id].banned ? `Аккаунт «${accounts[id].nick}» заблокирован` : `Аккаунт «${accounts[id].nick}» разблокирован`);
+      });
+    });
+    accHost.querySelectorAll("[data-adm-del]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.admDel;
+        const name = accounts[id]?.nick || id;
+        if (!confirm(`Удалить аккаунт «${name}» и все его заявки?`)) return;
+        delete accounts[id];
+        applications = applications.filter((a) => a.accountId !== id);
+        saveAccounts();
+        saveApplications();
+        if (currentUserId === id) {
           saveSessionId("");
           state = loadState();
         }
         buildSidebar();
-        syncSettingsUI();
         renderHome();
-        toast("Аккаунт удалён");
+        renderAdminPanel();
+        toast(`Аккаунт «${name}» удалён`);
       });
     });
   }
@@ -2285,8 +2699,14 @@
     $("setUserName").value = state.userName;
     $("setUserFaction").value = facId;
     populateRankSelect($("setUserRank"), facId, state.rank || "");
+    $("setUserFaction").disabled = !isAdmin;
+    $("setUserRank").disabled = !isAdmin || facId === "civilian";
+    $("hintUserFaction").textContent = isAdmin ? "Режим админа: можно менять вручную" : "Выдаётся администратором по заявке";
+    $("hintUserRank").textContent = isAdmin ? "Режим админа: можно менять вручную" : "Выдаётся администратором по заявке";
     applyTheme(state.theme);
     renderSettingsAccounts();
+    renderApplyPanel();
+    renderAdminAccessBox();
   }
 
   // Populate Category Select
@@ -2348,6 +2768,10 @@
         showAuthError("Аккаунт с таким ником не найден. Перейди на вкладку «Регистрация».");
         return;
       }
+      if (acc.banned) {
+        showAuthError("Этот аккаунт заблокирован администратором.");
+        return;
+      }
       const hashed = await hashPassword(pass, acc.salt);
       if (hashed !== acc.passHash) {
         showAuthError("Неверный пароль.");
@@ -2359,12 +2783,11 @@
       toast(`С возвращением, ${acc.nick}!`);
     });
 
-    // Register submit
+    // Register submit (ALWAYS Civilian; faction & rank are granted by Admin via application!)
     $("authRegForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const nick = $("regNick").value.trim();
       const pass = $("regPass").value;
-      const rank = regSelectedFaction === "civilian" ? "" : $("regRank").value.trim();
       if (nick.length < 2) {
         showAuthError("Ник должен быть минимум 2 символа.");
         return;
@@ -2384,21 +2807,23 @@
         nick,
         salt,
         passHash,
-        faction: regSelectedFaction,
-        rank,
+        faction: "civilian",
+        rank: "",
         createdAt: new Date().toISOString(),
         data: {
           theme: state.theme,
           favorites: [],
           quizBest: {},
           quizSeenIds: [],
+          searchLayout: state.searchLayout || "classic",
+          searchHistory: [],
         },
       };
       saveAccounts();
       $("regPass").value = "";
       closeAuthModal();
       activateAccount(key);
-      toast(`Аккаунт «${nick}» создан (${getFaction(regSelectedFaction).name})!`);
+      toast(`Аккаунт «${nick}» создан (Гражданский)! Подать заявку можно в Настройках.`);
     });
 
     $("setUserFaction").addEventListener("change", (e) => {
@@ -2407,23 +2832,161 @@
       $("setRankField").style.display = fid === "civilian" ? "none" : "flex";
     });
 
-    // Отдельная кнопка сохранения аккаунта, фракции и звания
+    // Сохранение профиля (фракцию и звание обычный игрок сам не меняет!)
     $("saveAccountBtn").addEventListener("click", () => {
       const newNick = $("setUserName").value.trim() || "Гость";
-      const newFac = $("setUserFaction").value || "civilian";
-      const newRank = newFac === "civilian" ? "" : $("setUserRank").value;
       if (newNick.length < 2) {
         toast("Ник должен быть минимум 2 символа");
         return;
       }
       state.userName = newNick;
-      state.faction = newFac;
-      state.rank = newRank;
+      if (isAdmin) {
+        const newFac = $("setUserFaction").value || "civilian";
+        state.faction = newFac;
+        state.rank = newFac === "civilian" ? "" : $("setUserRank").value;
+      }
       saveState();
       buildSidebar();
       renderSettingsAccounts();
       renderHome();
-      toast(`Аккаунт сохранён: ${newNick} (${getRoleDisplay()}) ✓`);
+      toast(`Профиль сохранён: ${newNick} (${getRoleDisplay()}) ✓`);
+    });
+
+    // Заявка на фракцию со скриншотом из Unturned
+    $("applySignInLink")?.addEventListener("click", (e) => {
+      e.preventDefault();
+      openAuthModal("register");
+    });
+    $("applyFaction").addEventListener("change", (e) => {
+      populateRankSelect($("applyRank"), e.target.value, "");
+    });
+    $("applyScreenshot").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      const wrap = $("applyShotPreviewWrap");
+      if (!file) {
+        pendingScreenshotDataUrl = "";
+        wrap.classList.remove("show");
+        return;
+      }
+      try {
+        const dataUrl = await compressImageToDataUrl(file);
+        pendingScreenshotDataUrl = dataUrl;
+        $("applyShotPreviewImg").src = dataUrl;
+        const kb = Math.round((dataUrl.length * 0.75) / 1024);
+        $("applyShotInfo").textContent = `${file.name} • сжато (~${kb} КБ)`;
+        wrap.classList.add("show");
+      } catch (err) {
+        pendingScreenshotDataUrl = "";
+        wrap.classList.remove("show");
+        toast(err.message || "Ошибка загрузки скриншота");
+      }
+    });
+    $("applyShotPreviewImg").addEventListener("click", () => {
+      if (pendingScreenshotDataUrl) {
+        openLightbox([{ src: pendingScreenshotDataUrl, caption: "Предпросмотр скриншота ника в Unturned" }], 0);
+      }
+    });
+    $("factionApplyForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!currentUserId || !accounts[currentUserId]) {
+        openAuthModal("register");
+        return;
+      }
+      const faction = $("applyFaction").value;
+      const rank = $("applyRank").value;
+      const unturnedNick = $("applyUnturnedNick").value.trim();
+      const comment = $("applyComment").value.trim();
+      if (!faction || faction === "civilian" || !rank) {
+        toast("Выбери фракцию и звание");
+        return;
+      }
+      if (unturnedNick.length < 2) {
+        toast("Укажи свой ник в Unturned");
+        return;
+      }
+      if (!pendingScreenshotDataUrl) {
+        toast("Прикрепи скриншот ника в игре Unturned");
+        return;
+      }
+      applications.push({
+        id: `app_${Date.now()}_${Math.random().toString(16).slice(2, 6)}`,
+        accountId: currentUserId,
+        accountNick: accounts[currentUserId].nick,
+        unturnedNick,
+        faction,
+        rank,
+        comment,
+        screenshot: pendingScreenshotDataUrl,
+        status: "pending",
+        adminNote: "",
+        createdAt: Date.now(),
+      });
+      if (!saveApplications()) {
+        applications.pop();
+        return;
+      }
+      $("applyUnturnedNick").value = "";
+      $("applyComment").value = "";
+      $("applyScreenshot").value = "";
+      pendingScreenshotDataUrl = "";
+      $("applyShotPreviewWrap").classList.remove("show");
+      buildSidebar();
+      renderApplyPanel();
+      toast("Заявка отправлена на рассмотрение администратору ✓");
+    });
+
+    // Админ-панель
+    $("openAdminPanelBtn").addEventListener("click", () => showView("admin"));
+    $("adminLogoutBtn").addEventListener("click", () => {
+      setAdminSession(false);
+      buildSidebar();
+      showView("settings");
+      toast("Ты вышел из режима администратора");
+    });
+    document.querySelectorAll("[data-admin-flt]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        adminFilter = btn.dataset.adminFlt;
+        renderAdminPanel();
+      });
+    });
+    $("adminAccSearch")?.addEventListener("input", () => {
+      if (currentView === "admin") renderAdminPanel();
+    });
+    $("adminAccFacFilter")?.addEventListener("change", () => {
+      if (currentView === "admin") renderAdminPanel();
+    });
+    $("adminExportBtn")?.addEventListener("click", () => {
+      const payload = JSON.stringify({ exportedAt: new Date().toISOString(), accounts, applications }, null, 2);
+      const blob = new Blob([payload], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `gsrp-codex-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast("База аккаунтов и заявок экспортирована ✓");
+    });
+    $("adminImportInput")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (data.accounts && typeof data.accounts === "object") {
+          accounts = data.accounts;
+          saveAccounts();
+        }
+        if (Array.isArray(data.applications)) {
+          applications = data.applications;
+          saveApplications();
+        }
+        buildSidebar();
+        syncSettingsUI();
+        renderAdminPanel();
+        toast("База успешно импортирована ✓");
+      } catch (err) {
+        toast(`Ошибка импорта: ${err.message || err}`);
+      }
+      e.target.value = "";
     });
 
     document.querySelectorAll("[data-go]").forEach((b) => {
@@ -2617,13 +3180,19 @@
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(ACCOUNTS_KEY);
       localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(APPLICATIONS_KEY);
+      localStorage.removeItem(ADMIN_KEY);
+      localStorage.removeItem(ADMIN_SESSION_KEY);
       accounts = {};
+      applications = [];
+      adminConfig = null;
+      isAdmin = false;
       currentUserId = "";
       state = { ...DEFAULT_STATE };
       syncSettingsUI();
       buildSidebar();
       renderHome();
-      toast("Локальные данные и аккаунты сброшены");
+      toast("Локальные данные, аккаунты и заявки сброшены");
     });
   }
 
