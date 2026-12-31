@@ -307,9 +307,12 @@
   let applications = sb ? [] : loadApplications();
   let isAdmin = Boolean(currentUserId && accounts[currentUserId]?.isAdmin);
   let adminFilter = "pending";
+  let adminBugFilter = "open";
   let adminActiveTab = "apps";
   let cloudAnnouncements = [];
   let cloudRuleOverrides = [];
+  let cloudBugReports = [];
+  let pendingBugScreenshotDataUrl = "";
   let cloudSiteSettings = {
     applications_open: true,
     banner_enabled: false,
@@ -480,16 +483,30 @@
 
   async function sbLoadOwnApplications() {
     if (!sb || !currentUserId) return;
-    const { data, error } = await sb
-      .from("applications")
-      .select("*")
-      .eq("user_id", currentUserId)
-      .order("created_at", { ascending: false });
-    if (error) {
-      console.warn("Supabase own apps error:", error.message);
-      return;
+    const [appRes, bugRes] = await Promise.all([
+      sb.from("applications").select("*").eq("user_id", currentUserId).order("created_at", { ascending: false }),
+      sb.from("bug_reports").select("*").eq("user_id", currentUserId).order("created_at", { ascending: false }),
+    ]);
+    if (!appRes.error && Array.isArray(appRes.data)) {
+      applications = await mapApplicationsWithUrls(appRes.data);
     }
-    applications = await mapApplicationsWithUrls(data || []);
+    if (!bugRes.error && Array.isArray(bugRes.data)) {
+      cloudBugReports = await mapBugReportsWithUrls(bugRes.data);
+    }
+  }
+
+  async function mapBugReportsWithUrls(rows) {
+    const paths = (rows || []).map((r) => r.screenshot_path).filter(Boolean);
+    const urlMap = new Map();
+    if (sb && paths.length) {
+      const { data: signed } = await sb.storage.from(SB_BUCKET).createSignedUrls(paths, 3600);
+      if (Array.isArray(signed)) {
+        signed.forEach((s) => {
+          if (s.path && s.signedUrl) urlMap.set(s.path, s.signedUrl);
+        });
+      }
+    }
+    return (rows || []).map((r) => ({ ...r, screenshot: urlMap.get(r.screenshot_path) || "" }));
   }
 
   function applySiteBanner() {
@@ -580,13 +597,14 @@
 
   async function sbLoadAdminData() {
     if (!sb || !isAdmin) return;
-    const [profRes, appRes, newsRes, ovRes, setRes, auditRes] = await Promise.all([
+    const [profRes, appRes, newsRes, ovRes, setRes, auditRes, bugRes] = await Promise.all([
       sb.from("profiles").select("*").order("created_at", { ascending: false }),
       sb.from("applications").select("*").order("created_at", { ascending: false }),
       sb.from("announcements").select("*").order("pinned", { ascending: false }).order("created_at", { ascending: false }),
       sb.from("rule_overrides").select("*").order("updated_at", { ascending: false }),
       sb.from("site_settings").select("*"),
       sb.from("admin_audit_log").select("*").order("created_at", { ascending: false }).limit(150),
+      sb.from("bug_reports").select("*").order("created_at", { ascending: false }),
     ]);
     if (!profRes.error && Array.isArray(profRes.data)) {
       const next = {};
@@ -604,6 +622,7 @@
       cloudSiteSettings = nextSet;
     }
     if (!auditRes.error && Array.isArray(auditRes.data)) cloudAuditLog = auditRes.data;
+    if (!bugRes.error && Array.isArray(bugRes.data)) cloudBugReports = await mapBugReportsWithUrls(bugRes.data);
   }
 
   async function sbSyncSession() {
@@ -1290,7 +1309,7 @@
   function buildSidebar() {
     const sb = $("sidebar");
     const favCount = state.favorites.length;
-    const pendingAppsCnt = applications.filter((a) => a.status === "pending").length;
+    const pendingAppsCnt = applications.filter((a) => a.status === "pending").length + cloudBugReports.filter((b) => b.status === "open").length;
     const mainItems = [
       { id: "home", ic: NAV_SVGS.home, lbl: "Главная" },
       { id: "search", ic: NAV_SVGS.search, lbl: "Умный поиск" },
@@ -2803,6 +2822,122 @@
     });
   }
 
+  function renderMyBugReports() {
+    const host = $("myBugReportsList");
+    const badge = $("bugMyCountBadge");
+    if (!host) return;
+    if (!currentUserId) {
+      if (badge) badge.textContent = "";
+      host.innerHTML = "";
+      return;
+    }
+    const mine = cloudBugReports.filter((b) => b.user_id === currentUserId);
+    if (badge) badge.textContent = mine.length ? `Отправлено: ${mine.length}` : "";
+    if (!mine.length) { host.innerHTML = ""; return; }
+    const stLbl = { open: ["Открыто", "app-status-pending"], in_progress: ["В работе", "chip-blue"], resolved: ["Решено", "app-status-approved"], closed: ["Закрыто", "app-status-rejected"] };
+    host.innerHTML = `<div class="customizer-lbl" style="margin-top:8px;">Твои обращения</div>` + mine
+      .slice(0, 6)
+      .map((b) => {
+        const [lbl, cls] = stLbl[b.status] || stLbl.open;
+        return `<div class="account-row" style="flex-direction:column; align-items:stretch; gap:4px;">
+          <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;">
+            <strong>${esc(b.title)}</strong>
+            <span class="app-status-badge ${cls}">${lbl}</span>
+          </div>
+          <div style="font-size:12px; color:var(--text-muted);">${esc(b.category)} • ${esc(new Date(b.created_at).toLocaleString("ru-RU"))}</div>
+          ${b.admin_note ? `<div style="font-size:12px; color:var(--accent);">Ответ администратора: ${esc(b.admin_note)}</div>` : ""}
+        </div>`;
+      })
+      .join("");
+  }
+
+  function renderAdminBugsTab() {
+    const host = $("adminBugsList");
+    if (!host) return;
+    document.querySelectorAll("[data-bug-flt]").forEach((b) => {
+      b.className = b.dataset.bugFlt === adminBugFilter ? "btn btn-sm btn-accent" : "btn btn-sm btn-ghost";
+    });
+    const q = normalizeText($("adminBugSearch")?.value || "");
+    const srcFlt = $("adminBugSourceFilter")?.value || "all";
+    const items = cloudBugReports.filter((b) => {
+      if (adminBugFilter !== "all" && b.status !== adminBugFilter) return false;
+      if (srcFlt !== "all" && b.source !== srcFlt) return false;
+      if (q && !normalizeText(`${b.title} ${b.description} ${b.author_nick} ${b.category}`).includes(q)) return false;
+      return true;
+    });
+    if (!items.length) {
+      host.innerHTML = `<div class="panel empty-state">Обращений в этой категории пока нет.</div>`;
+      return;
+    }
+    const stLbl = { open: ["Открыто", "app-status-pending"], in_progress: ["В работе", "chip-blue"], resolved: ["Решено", "app-status-approved"], closed: ["Закрыто", "app-status-rejected"] };
+    host.innerHTML = items
+      .map((b) => {
+        const [lbl, cls] = stLbl[b.status] || stLbl.open;
+        return `<div class="admin-app-card" style="${b.screenshot ? "" : "grid-template-columns:1fr;"}">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+              <strong>${esc(b.title)}</strong>
+              <span class="app-status-badge ${cls}">${lbl}</span>
+              <span class="chip">${b.source === "desktop" ? "Приложение" : "Сайт"}</span>
+              <span class="chip chip-blue">${esc(b.category)}</span>
+            </div>
+            <div style="font-size:12px; color:var(--text-dim); margin-bottom:6px;">От: <strong style="color:var(--text);">${esc(b.author_nick)}</strong> • ${esc(new Date(b.created_at).toLocaleString("ru-RU"))}</div>
+            <div style="font-size:13px; white-space:pre-wrap; margin-bottom:8px;">${esc(b.description)}</div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <input class="text-ctrl" data-bug-note="${esc(b.id)}" value="${esc(b.admin_note || "")}" placeholder="Ответ или заметка администратора" style="flex:1; min-width:190px;" />
+              <select class="select-ctrl" data-bug-st="${esc(b.id)}" style="padding:5px 8px; font-size:12px;">
+                <option value="open" ${b.status === "open" ? "selected" : ""}>Открыто</option>
+                <option value="in_progress" ${b.status === "in_progress" ? "selected" : ""}>В работе</option>
+                <option value="resolved" ${b.status === "resolved" ? "selected" : ""}>Решено</option>
+                <option value="closed" ${b.status === "closed" ? "selected" : ""}>Закрыто</option>
+              </select>
+              <button class="btn btn-sm btn-accent" data-bug-save="${esc(b.id)}">Сохранить</button>
+              <button class="btn btn-sm btn-danger" data-bug-del="${esc(b.id)}">Удалить</button>
+            </div>
+          </div>
+          ${b.screenshot ? `<div><button type="button" class="admin-shot-btn" data-bug-zoom="${esc(b.id)}"><img class="admin-shot-img" src="${b.screenshot}" alt="Скриншот бага" /><div class="admin-shot-cap">Открыть скриншот</div></button></div>` : ""}
+        </div>`;
+      })
+      .join("");
+
+    host.querySelectorAll("[data-bug-zoom]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const it = cloudBugReports.find((x) => x.id === btn.dataset.bugZoom);
+        if (it?.screenshot) openLightbox([{ src: it.screenshot, caption: `${it.title} • ${it.author_nick}` }], 0, "Скриншот обращения");
+      });
+    });
+    host.querySelectorAll("[data-bug-save]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!sb) return;
+        const id = btn.dataset.bugSave;
+        const note = host.querySelector(`[data-bug-note="${CSS.escape(id)}"]`)?.value.trim() || "";
+        const st = host.querySelector(`[data-bug-st="${CSS.escape(id)}"]`)?.value || "open";
+        const { error } = await sb.from("bug_reports").update({ status: st, admin_note: note, updated_at: new Date().toISOString() }).eq("id", id);
+        if (error) { toast(`Ошибка: ${error.message}`); return; }
+        await sbLogAudit("Обновление бага", id, st);
+        await sbLoadAdminData();
+        buildSidebar();
+        renderAdminPanel();
+        toast("Статус обращения обновлён ✓");
+      });
+    });
+    host.querySelectorAll("[data-bug-del]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!sb || !confirm("Удалить это обращение?")) return;
+        const id = btn.dataset.bugDel;
+        const it = cloudBugReports.find((x) => x.id === id);
+        if (it?.screenshot_path) await sb.storage.from(SB_BUCKET).remove([it.screenshot_path]).catch(() => {});
+        const { error } = await sb.from("bug_reports").delete().eq("id", id);
+        if (error) { toast(`Ошибка: ${error.message}`); return; }
+        await sbLogAudit("Удаление бага", it?.title || id);
+        await sbLoadAdminData();
+        buildSidebar();
+        renderAdminPanel();
+        toast("Обращение удалено");
+      });
+    });
+  }
+
   function renderAdminNewsTab() {
     const host = $("adminNewsList");
     if (!host) return;
@@ -2843,7 +2978,8 @@
         await sbLoadAdminData();
         renderHome();
         renderChangelog();
-        renderAdminNewsTab();
+        renderAdminBugsTab();
+    renderAdminNewsTab();
         toast(item.pinned ? "Запись откреплена" : "Запись закреплена на главной ✓");
       });
     });
@@ -2873,7 +3009,8 @@
         await sbLoadAdminData();
         renderHome();
         renderChangelog();
-        renderAdminNewsTab();
+        renderAdminBugsTab();
+    renderAdminNewsTab();
         toast("Запись удалена");
       });
     });
@@ -3208,12 +3345,13 @@
     const fracMembersCnt = accIdsAll.filter((id) => accounts[id].faction && accounts[id].faction !== "civilian").length;
     const bannedCnt = accIdsAll.filter((id) => accounts[id].banned).length;
     const overridesCnt = cloudRuleOverrides.length;
+    const openBugsCnt = cloudBugReports.filter((b) => b.status === "open").length;
     $("adminStatsRow").innerHTML = `
       <div class="stat-chip"><span class="stat-val">${accIdsAll.length}</span><span class="stat-lbl">аккаунтов</span></div>
       <div class="stat-chip"><span class="stat-val">${pendingCnt}</span><span class="stat-lbl">новых заявок</span></div>
+      <div class="stat-chip"><span class="stat-val">${openBugsCnt}</span><span class="stat-lbl">открытых багов</span></div>
       <div class="stat-chip"><span class="stat-val">${fracMembersCnt}</span><span class="stat-lbl">во фракциях</span></div>
       <div class="stat-chip"><span class="stat-val">${bannedCnt}</span><span class="stat-lbl">в бане</span></div>
-      <div class="stat-chip"><span class="stat-val">${cloudAnnouncements.length}</span><span class="stat-lbl">объявлений</span></div>
       <div class="stat-chip"><span class="stat-val">${overridesCnt}</span><span class="stat-lbl">правок правил</span></div>
     `;
 
@@ -3401,6 +3539,7 @@
       });
     }
 
+    renderAdminBugsTab();
     renderAdminNewsTab();
     renderAdminRuleSearch();
     renderAdminRuleOverrides();
@@ -3419,6 +3558,7 @@
     applyTheme(state.theme);
     renderSettingsAccounts();
     renderApplyPanel();
+    renderMyBugReports();
     renderAdminAccessBox();
   }
 
@@ -3785,6 +3925,75 @@
       showView("admin");
       toast(`Аккаунт администратора «${nick}» создан ✓`);
     });
+    $("bugScreenshot")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      const wrap = $("bugShotPreviewWrap");
+      if (!file) { pendingBugScreenshotDataUrl = ""; wrap?.classList.remove("show"); return; }
+      try {
+        const dataUrl = await compressImageToDataUrl(file);
+        pendingBugScreenshotDataUrl = dataUrl;
+        $("bugShotPreviewImg").src = dataUrl;
+        $("bugShotInfo").textContent = `${file.name} • сжато, ${Math.round((dataUrl.length * 0.75) / 1024)} КБ`;
+        wrap?.classList.add("show");
+      } catch (err) {
+        pendingBugScreenshotDataUrl = "";
+        wrap?.classList.remove("show");
+        toast(err.message || "Ошибка загрузки скриншота");
+      }
+    });
+    $("bugReportForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!sb) { toast("Отправка баг-репортов работает через облако"); return; }
+      const category = $("bugCategory").value || "Баг";
+      const title = $("bugTitle").value.trim();
+      const description = $("bugDesc").value.trim();
+      if (title.length < 2 || description.length < 3) { toast("Заполни заголовок и описание"); return; }
+      let shotPath = "";
+      if (pendingBugScreenshotDataUrl && currentUserId) {
+        const blob = dataUrlToBlob(pendingBugScreenshotDataUrl);
+        shotPath = `${currentUserId}/bug_${Date.now()}_${Math.random().toString(16).slice(2, 7)}.jpg`;
+        const { error: upErr } = await sb.storage.from(SB_BUCKET).upload(shotPath, blob, { contentType: "image/jpeg", upsert: false });
+        if (upErr) { toast(`Скриншот не загружен: ${upErr.message}`); shotPath = ""; }
+      }
+      const { error } = await sb.from("bug_reports").insert({
+        user_id: currentUserId || null,
+        author_nick: currentUserId && accounts[currentUserId] ? accounts[currentUserId].nick : (state.userName || "Гость"),
+        source: "web",
+        category,
+        title,
+        description,
+        screenshot_path: shotPath,
+        status: "open",
+      });
+      if (error) { toast(`Ошибка отправки: ${error.message}`); return; }
+      $("bugReportForm").reset();
+      pendingBugScreenshotDataUrl = "";
+      $("bugShotPreviewWrap")?.classList.remove("show");
+      if (isAdmin) await sbLoadAdminData();
+      else if (currentUserId) await sbLoadOwnApplications();
+      buildSidebar();
+      renderMyBugReports();
+      toast("Сообщение отправлено администратору ✓");
+    });
+    document.querySelectorAll("[data-bug-flt]").forEach((btn) => {
+      btn.addEventListener("click", () => { adminBugFilter = btn.dataset.bugFlt; renderAdminBugsTab(); });
+    });
+    $("adminBugSearch")?.addEventListener("input", renderAdminBugsTab);
+    $("adminBugSourceFilter")?.addEventListener("change", renderAdminBugsTab);
+    $("adminClearClosedBugsBtn")?.addEventListener("click", async () => {
+      const closed = cloudBugReports.filter((b) => b.status === "resolved" || b.status === "closed");
+      if (!closed.length) { toast("Решённых или закрытых обращений нет"); return; }
+      if (!sb || !confirm(`Удалить закрытые и решённые обращения: ${closed.length}?`)) return;
+      const paths = closed.map((b) => b.screenshot_path).filter(Boolean);
+      if (paths.length) await sb.storage.from(SB_BUCKET).remove(paths).catch(() => {});
+      const { error } = await sb.from("bug_reports").delete().in("status", ["resolved", "closed"]);
+      if (error) { toast(`Ошибка: ${error.message}`); return; }
+      await sbLogAudit("Очистка багов", `Удалено: ${closed.length}`);
+      await sbLoadAdminData();
+      buildSidebar();
+      renderAdminPanel();
+      toast("Закрытые обращения удалены ✓");
+    });
     document.querySelectorAll("[data-adm-tab]").forEach((btn) => {
       btn.addEventListener("click", () => switchAdminTab(btn.dataset.admTab));
     });
@@ -3973,6 +4182,7 @@
           accounts,
           applications,
           announcements: cloudAnnouncements,
+          bugReports: cloudBugReports,
           ruleOverrides: cloudRuleOverrides,
           siteSettings: cloudSiteSettings,
           auditLog: cloudAuditLog,
