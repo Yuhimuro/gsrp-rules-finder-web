@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261231_11" />
+  <link rel="stylesheet" href="style.css?v=20261231_12" />
 </head>
 <body data-theme="slate" data-btn-style="solid" data-radius="medium" data-density="normal" data-surface="default">
   <div id="loader" class="loader-overlay">
@@ -305,6 +305,7 @@
 
         <div class="admin-tabs" id="adminTabsBar">
           <button class="admin-tab active" data-adm-tab="apps" type="button">Заявки</button>
+          <button class="admin-tab" data-adm-tab="bugs" type="button">Баги и ошибки</button>
           <button class="admin-tab" data-adm-tab="accounts" type="button">Аккаунты</button>
           <button class="admin-tab" data-adm-tab="news" type="button">Объявления</button>
           <button class="admin-tab" data-adm-tab="rules" type="button">Правила</button>
@@ -327,6 +328,29 @@
             </div>
           </div>
           <div class="admin-apps-grid" id="adminAppsList"></div>
+        </div>
+
+        <!-- Вкладка: Баги и ошибки -->
+        <div class="admin-pane" id="admin-pane-bugs">
+          <div class="panel" style="padding:12px 14px;">
+            <div class="admin-toolbar" style="margin-bottom:8px;">
+              <button class="btn btn-sm btn-accent" data-bug-flt="open" type="button">Открытые</button>
+              <button class="btn btn-sm btn-ghost" data-bug-flt="in_progress" type="button">В работе</button>
+              <button class="btn btn-sm btn-ghost" data-bug-flt="resolved" type="button">Решённые</button>
+              <button class="btn btn-sm btn-ghost" data-bug-flt="closed" type="button">Закрытые</button>
+              <button class="btn btn-sm btn-ghost" data-bug-flt="all" type="button">Все</button>
+              <button class="btn btn-sm btn-danger" id="adminClearClosedBugsBtn" style="margin-left:auto;" type="button">Очистить закрытые</button>
+            </div>
+            <div class="admin-toolbar" style="margin-bottom:0;">
+              <input class="text-ctrl" id="adminBugSearch" placeholder="Поиск по заголовку, описанию или автору..." />
+              <select class="select-ctrl" id="adminBugSourceFilter">
+                <option value="all">Все источники</option>
+                <option value="web">Сайт</option>
+                <option value="desktop">Приложение</option>
+              </select>
+            </div>
+          </div>
+          <div id="adminBugsList"></div>
         </div>
 
         <!-- Вкладка: Аккаунты -->
@@ -598,6 +622,47 @@
           </form>
         </div>
 
+        <!-- Сообщить о баге или ошибке -->
+        <div class="panel" id="bugReportPanel">
+          <div class="panel-title">
+            <span>Сообщить о баге или ошибке</span>
+            <span id="bugMyCountBadge" style="font-size:12px; color:var(--text-dim);"></span>
+          </div>
+          <form id="bugReportForm">
+            <div class="form-grid" style="margin-bottom:10px;">
+              <div class="field">
+                <label for="bugCategory">Категория</label>
+                <select class="select-ctrl" id="bugCategory">
+                  <option value="Баг">Баг сайта или приложения</option>
+                  <option value="Ошибка в правиле">Ошибка в тексте правила</option>
+                  <option value="Предложение">Предложение по улучшению</option>
+                  <option value="Другое">Другое</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="bugTitle">Короткий заголовок</label>
+                <input class="text-ctrl" id="bugTitle" placeholder="Например: Не ищет статью 6.2 или съехала кнопка" required minlength="2" maxlength="120" />
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:10px;">
+              <label for="bugDesc">Подробное описание</label>
+              <textarea class="text-ctrl-area" id="bugDesc" placeholder="Опиши, что произошло и как повторить ошибку..." required minlength="3"></textarea>
+            </div>
+            <div class="field" style="margin-bottom:12px;">
+              <label for="bugScreenshot">Скриншот (необязательно, доступно после входа)</label>
+              <input class="text-ctrl" id="bugScreenshot" type="file" accept="image/*" />
+              <div class="shot-preview-wrap" id="bugShotPreviewWrap">
+                <img class="shot-preview-img" id="bugShotPreviewImg" src="" alt="Предпросмотр скриншота бага" />
+                <div style="font-size:12px; color:var(--text-muted);" id="bugShotInfo"></div>
+              </div>
+            </div>
+            <div style="display:flex; justify-content:flex-end;">
+              <button class="btn btn-accent" type="submit">Отправить администратору</button>
+            </div>
+          </form>
+          <div id="myBugReportsList" style="margin-top:14px;"></div>
+        </div>
+
         <div class="panel">
           <div class="panel-title">
             <span>Внешний вид и оформление</span>
@@ -841,7 +906,7 @@
 
   <div class="toast" id="toast"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase_config.js?v=20261231_11"></script>
-  <script src="app.js?v=20261231_11"></script>
+  <script src="supabase_config.js?v=20261231_12"></script>
+  <script src="app.js?v=20261231_12"></script>
 </body>
 </html>
