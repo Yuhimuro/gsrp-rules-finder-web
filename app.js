@@ -8,6 +8,7 @@
     "https://github.com/Yuhimuro/gsrp-rules-finder-updates/releases/latest";
 
   const STORAGE_KEY = "gsrp_web_state_v1";
+  const UI_PREFS_KEY = "gsrp_ui_prefs_v1";
   const ACCOUNTS_KEY = "gsrp_web_accounts_v1";
   const SESSION_KEY = "gsrp_web_session_v1";
   const APPLICATIONS_KEY = "gsrp_web_applications_v1";
@@ -146,11 +147,118 @@
   ];
   const FACTION_MAP = new Map(FACTIONS.map((f) => [f.id, f]));
 
+  const DEFAULT_UI_PREFS = {
+    theme: "slate",
+    customAccent: "",
+    btnStyle: "solid",
+    radius: "medium",
+    font: "inter",
+    fontSize: "14",
+    density: "normal",
+    surface: "default",
+  };
+  const THEME_ORDER = ["slate", "police", "mono", "forest", "crimson", "paper", "frost"];
+  const THEME_LABELS = {
+    slate: "Tactical Slate",
+    police: "Steel Police",
+    mono: "Graphite Mono",
+    forest: "Forest Ranger",
+    crimson: "Crimson Desk",
+    paper: "Paper Light",
+    frost: "Frost Light",
+  };
+  const THEME_ALIAS = { gold: "slate", cyan: "police", emerald: "forest", light: "paper" };
+  const FONT_STACKS = {
+    inter: '"Inter", system-ui, -apple-system, "Segoe UI", sans-serif',
+    manrope: '"Manrope", "Inter", system-ui, sans-serif',
+    ibm: '"IBM Plex Sans", "Inter", system-ui, sans-serif',
+    rubik: '"Rubik", "Inter", system-ui, sans-serif',
+    mono: '"JetBrains Mono", "Consolas", ui-monospace, monospace',
+    system: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+  };
+  const NAV_SVGS = {
+    home: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>',
+    search: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>',
+    quiz: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
+    favorites: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+    changelog: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+    admin: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    settings: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>',
+    doc: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+    pin: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>',
+  };
+
+  function loadUiPrefs() {
+    try {
+      const raw = localStorage.getItem(UI_PREFS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) || {};
+        return { ...DEFAULT_UI_PREFS, ...parsed, theme: THEME_ALIAS[parsed.theme] || parsed.theme || DEFAULT_UI_PREFS.theme };
+      }
+    } catch (_) {}
+    return { ...DEFAULT_UI_PREFS };
+  }
+
+  function saveUiPrefs() {
+    try { localStorage.setItem(UI_PREFS_KEY, JSON.stringify(uiPrefs)); } catch (_) {}
+  }
+
+  function hexToRgb(hex) {
+    const clean = String(hex || "").replace("#", "");
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+    return [parseInt(clean.slice(0, 2), 16), parseInt(clean.slice(2, 4), 16), parseInt(clean.slice(4, 6), 16)];
+  }
+
+  function applyAppearance(nextPartial = null) {
+    if (nextPartial) uiPrefs = { ...uiPrefs, ...nextPartial };
+    uiPrefs.theme = THEME_ALIAS[uiPrefs.theme] || (THEME_LABELS[uiPrefs.theme] ? uiPrefs.theme : "slate");
+    state.theme = uiPrefs.theme;
+
+    const b = document.body;
+    const root = document.documentElement;
+    b.setAttribute("data-theme", uiPrefs.theme);
+    b.setAttribute("data-btn-style", uiPrefs.btnStyle || "solid");
+    b.setAttribute("data-radius", uiPrefs.radius || "medium");
+    b.setAttribute("data-density", uiPrefs.density || "normal");
+    b.setAttribute("data-surface", uiPrefs.surface || "default");
+
+    root.style.setProperty("--font-ui", FONT_STACKS[uiPrefs.font] || FONT_STACKS.inter);
+    root.style.setProperty("--fs-base", `${uiPrefs.fontSize || "14"}px`);
+
+    const rgb = uiPrefs.customAccent ? hexToRgb(uiPrefs.customAccent) : null;
+    if (rgb) {
+      const [r, g, bl] = rgb;
+      const lum = (0.299 * r + 0.587 * g + 0.114 * bl) / 255;
+      root.style.setProperty("--accent", uiPrefs.customAccent);
+      root.style.setProperty("--accent-line", uiPrefs.customAccent);
+      root.style.setProperty("--accent-soft", `rgba(${r}, ${g}, ${bl}, 0.15)`);
+      root.style.setProperty("--accent-fg", lum > 0.56 ? "#111214" : "#ffffff");
+    } else {
+      root.style.removeProperty("--accent");
+      root.style.removeProperty("--accent-line");
+      root.style.removeProperty("--accent-soft");
+      root.style.removeProperty("--accent-fg");
+    }
+
+    document.querySelectorAll("[data-theme-pick]").forEach((el) => el.classList.toggle("active", el.dataset.themePick === uiPrefs.theme));
+    document.querySelectorAll("[data-accent-pick]").forEach((el) => el.classList.toggle("active", (uiPrefs.customAccent || "").toLowerCase() === el.dataset.accentPick.toLowerCase()));
+    document.querySelectorAll("[data-btn-style-pick]").forEach((el) => el.classList.toggle("active", el.dataset.btnStylePick === uiPrefs.btnStyle));
+    document.querySelectorAll("[data-radius-pick]").forEach((el) => el.classList.toggle("active", el.dataset.radiusPick === uiPrefs.radius));
+    document.querySelectorAll("[data-fs-pick]").forEach((el) => el.classList.toggle("active", el.dataset.fsPick === String(uiPrefs.fontSize)));
+    document.querySelectorAll("[data-density-pick]").forEach((el) => el.classList.toggle("active", el.dataset.densityPick === uiPrefs.density));
+    document.querySelectorAll("[data-surface-pick]").forEach((el) => el.classList.toggle("active", el.dataset.surfacePick === uiPrefs.surface));
+    if ($("fontPicker")) $("fontPicker").value = uiPrefs.font || "inter";
+    if ($("customAccentInput") && uiPrefs.customAccent) $("customAccentInput").value = uiPrefs.customAccent;
+    saveUiPrefs();
+  }
+
+  let uiPrefs = loadUiPrefs();
+
   const DEFAULT_STATE = {
     userName: "Гость",
     faction: "civilian",
     rank: "",
-    theme: "gold",
+    theme: "slate",
     favorites: [],
     quizBest: {},
     quizSeenIds: [],
@@ -1184,13 +1292,13 @@
     const favCount = state.favorites.length;
     const pendingAppsCnt = applications.filter((a) => a.status === "pending").length;
     const mainItems = [
-      { id: "home", ic: "🏠", lbl: "Главная" },
-      { id: "search", ic: "🔍", lbl: "Умный поиск" },
-      { id: "quiz", ic: "📝", lbl: "Тесты" },
-      { id: "favorites", ic: "⭐", lbl: "Избранное", badge: favCount ? String(favCount) : "" },
-      { id: "changelog", ic: "📢", lbl: "Изменения" },
-      ...(isAdmin ? [{ id: "admin", ic: "🛡", lbl: "Заявки", badge: pendingAppsCnt ? String(pendingAppsCnt) : "" }] : []),
-      { id: "settings", ic: "⚙", lbl: "Настройки" },
+      { id: "home", ic: NAV_SVGS.home, lbl: "Главная" },
+      { id: "search", ic: NAV_SVGS.search, lbl: "Умный поиск" },
+      { id: "quiz", ic: NAV_SVGS.quiz, lbl: "Тесты" },
+      { id: "favorites", ic: NAV_SVGS.favorites, lbl: "Избранное", badge: favCount ? String(favCount) : "" },
+      { id: "changelog", ic: NAV_SVGS.changelog, lbl: "Изменения" },
+      ...(isAdmin ? [{ id: "admin", ic: NAV_SVGS.admin, lbl: "Заявки", badge: pendingAppsCnt ? String(pendingAppsCnt) : "" }] : []),
+      { id: "settings", ic: NAV_SVGS.settings, lbl: "Настройки" },
     ];
 
     let html = `<div class="nav-group"><div class="nav-group-hdr"><span>Главное</span><span class="chev">▾</span></div><div class="nav-items">`;
@@ -1203,19 +1311,18 @@
     }
     html += `</div></div>`;
 
-    // Выделенный блок "Моя фракция", если аккаунт привязан к фракции (как на референсе)
     const fac = getFaction(state.faction);
     if (fac.id !== "civilian" && fac.docs.length) {
       html += `<div class="nav-group faction-nav" style="--fac-color:${fac.color};">
-        <button class="nav-group-hdr" type="button"><span>${fac.icon} Фракция • ${esc(fac.short)}</span><span class="chev">▾</span></button>
+        <button class="nav-group-hdr" type="button"><span>Фракция • ${esc(fac.short)}</span><span class="chev">▾</span></button>
         <div class="nav-items">`;
       for (const title of fac.docs) {
         if (!PAGES_BY_TITLE.has(title)) continue;
         const imgCnt = (IMAGES.pages[title] || []).length;
         html += `<button class="nav-item" data-doc="${esc(title)}" title="${esc(title)}">
-          <span class="nav-ic">📌</span>
+          <span class="nav-ic">${NAV_SVGS.pin}</span>
           <span class="nav-lbl">${esc(title)}</span>
-          ${imgCnt ? `<span class="nav-badge" title="Картинки/карты">🖼 ${imgCnt}</span>` : ""}
+          ${imgCnt ? `<span class="nav-badge" title="Иллюстрации">${imgCnt}</span>` : ""}
         </button>`;
       }
       html += `</div></div>`;
@@ -1233,14 +1340,14 @@
       if (!list || !list.length) continue;
       const collapsed = cat === "Лор сервера" ? "collapsed" : "";
       html += `<div class="nav-group ${collapsed}">
-        <button class="nav-group-hdr" type="button"><span>${CAT_ICONS[cat] || "📁"} ${esc(cat)}</span><span class="chev">▾</span></button>
+        <button class="nav-group-hdr" type="button"><span>${esc(cat)}</span><span class="chev">▾</span></button>
         <div class="nav-items">`;
       for (const p of list) {
         const imgCnt = (IMAGES.pages[p.title] || []).length;
         html += `<button class="nav-item" data-doc="${esc(p.title)}" title="${esc(p.title)}">
-          <span class="nav-ic">📄</span>
+          <span class="nav-ic">${NAV_SVGS.doc}</span>
           <span class="nav-lbl">${esc(p.title)}</span>
-          ${imgCnt ? `<span class="nav-badge" title="Картинки/карты">🖼 ${imgCnt}</span>` : ""}
+          ${imgCnt ? `<span class="nav-badge" title="Иллюстрации">${imgCnt}</span>` : ""}
         </button>`;
       }
       html += `</div></div>`;
@@ -1575,7 +1682,7 @@
     grid.innerHTML = cards
       .map(
         (c, i) => `<button class="quick-card" data-qcard="${i}">
-          <div class="quick-card-head"><span>${c.ic}</span><span>${esc(c.title)}</span></div>
+          <div class="quick-card-head"><span>→</span><span>${esc(c.title)}</span></div>
           <div class="quick-card-desc">${esc(c.desc)}</div>
         </button>`
       )
@@ -2518,11 +2625,7 @@
 
   // Settings & Theme
   function applyTheme(themeId) {
-    state.theme = themeId || "gold";
-    document.body.setAttribute("data-theme", state.theme);
-    document.querySelectorAll("[data-theme-pick]").forEach((b) => {
-      b.classList.toggle("active", b.dataset.themePick === state.theme);
-    });
+    applyAppearance({ theme: themeId || "slate" });
     saveState();
   }
 
@@ -3966,10 +4069,9 @@
 
     // Quick theme cycle
     $("quickThemeBtn").addEventListener("click", () => {
-      const order = ["gold", "cyan", "emerald", "light"];
-      const next = order[(order.indexOf(state.theme) + 1) % order.length];
+      const next = THEME_ORDER[(THEME_ORDER.indexOf(uiPrefs.theme) + 1) % THEME_ORDER.length];
       applyTheme(next);
-      toast(`Тема: ${next === "gold" ? "GSRP Navy Gold" : next}`);
+      toast(`Тема: ${THEME_LABELS[next] || next}`);
     });
 
     // Search layout toggle (Classic / Dialog with history)
@@ -4097,9 +4199,40 @@
       toast("Список обновлений обновлён");
     });
 
-    // Settings
+    // Appearance customizer
     document.querySelectorAll("[data-theme-pick]").forEach((b) => {
-      b.addEventListener("click", () => applyTheme(b.dataset.themePick));
+      b.addEventListener("click", () => { applyAppearance({ theme: b.dataset.themePick, customAccent: "" }); saveState(); });
+    });
+    document.querySelectorAll("[data-accent-pick]").forEach((b) => {
+      b.addEventListener("click", () => { applyAppearance({ customAccent: b.dataset.accentPick }); });
+    });
+    $("customAccentInput")?.addEventListener("input", (e) => {
+      applyAppearance({ customAccent: e.target.value });
+    });
+    $("clearCustomAccentBtn")?.addEventListener("click", () => {
+      applyAppearance({ customAccent: "" });
+      toast("Акцент сброшен к цвету темы");
+    });
+    document.querySelectorAll("[data-btn-style-pick]").forEach((b) => {
+      b.addEventListener("click", () => applyAppearance({ btnStyle: b.dataset.btnStylePick }));
+    });
+    document.querySelectorAll("[data-radius-pick]").forEach((b) => {
+      b.addEventListener("click", () => applyAppearance({ radius: b.dataset.radiusPick }));
+    });
+    $("fontPicker")?.addEventListener("change", (e) => applyAppearance({ font: e.target.value }));
+    document.querySelectorAll("[data-fs-pick]").forEach((b) => {
+      b.addEventListener("click", () => applyAppearance({ fontSize: b.dataset.fsPick }));
+    });
+    document.querySelectorAll("[data-density-pick]").forEach((b) => {
+      b.addEventListener("click", () => applyAppearance({ density: b.dataset.densityPick }));
+    });
+    document.querySelectorAll("[data-surface-pick]").forEach((b) => {
+      b.addEventListener("click", () => applyAppearance({ surface: b.dataset.surfacePick }));
+    });
+    $("resetAppearanceBtn")?.addEventListener("click", () => {
+      applyAppearance({ ...DEFAULT_UI_PREFS });
+      saveState();
+      toast("Оформление сброшено к стандарту");
     });
     $("resetLocalDataBtn").addEventListener("click", () => {
       const msg = sb
@@ -4139,6 +4272,7 @@
 
   // Boot
   async function boot() {
+    applyAppearance();
     try {
       const [rulesResp, cfgResp, imgResp] = await Promise.all([
         fetch("data/rules.json"),
