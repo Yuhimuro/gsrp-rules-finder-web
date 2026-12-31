@@ -193,6 +193,7 @@
     rp: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
     lore: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>',
     folder: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+    users: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
   };
 
   function loadUiPrefs() {
@@ -1473,6 +1474,7 @@
       { id: "home", ic: NAV_SVGS.home, lbl: "Главная" },
       { id: "search", ic: NAV_SVGS.search, lbl: "Умный поиск" },
       { id: "quiz", ic: NAV_SVGS.quiz, lbl: "Тесты" },
+      { id: "players", ic: NAV_SVGS.users, lbl: "Игроки" },
       { id: "favorites", ic: NAV_SVGS.favorites, lbl: "Избранное", badge: favCount ? String(favCount) : "" },
       { id: "changelog", ic: NAV_SVGS.changelog, lbl: "Изменения" },
       ...(isAdmin ? [{ id: "admin", ic: NAV_SVGS.admin, lbl: "Заявки", badge: pendingAppsCnt ? String(pendingAppsCnt) : "" }] : []),
@@ -1672,6 +1674,8 @@
     if (name === "favorites") renderFavorites();
     if (name === "changelog") renderChangelog();
     if (name === "home") renderHome();
+    if (name === "players") loadAndRenderPlayers();
+    if (name === "profile" && activeProfileId) renderProfileView(activeProfileId);
     if (name === "admin") {
       if (sb && isAdmin) {
         sbLoadAdminData().then(() => {
@@ -1992,8 +1996,19 @@
     if (profileBtn && !profileBtn.dataset.bound) {
       profileBtn.dataset.bound = "1";
       profileBtn.addEventListener("click", () => {
-        if (currentUserId || accounts[currentUserId]) showView("settings");
+        if (currentUserId) openProfile(currentUserId);
         else openAuthModal("register");
+      });
+    }
+
+    const creatorLink = $("homeCreatorProfileLink");
+    if (creatorLink && !creatorLink.dataset.bound) {
+      creatorLink.dataset.bound = "1";
+      creatorLink.addEventListener("click", async () => {
+        if (!publicProfiles.length && sb) await loadPublicProfiles();
+        const found = publicProfiles.find((p) => p.nick.toLowerCase() === "arkadiy remnant" || p.is_admin);
+        if (found) openProfile(found.id);
+        else showView("players");
       });
     }
 
@@ -4128,6 +4143,7 @@
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <input class="text-ctrl" data-adm-nick="${esc(id)}" value="${esc(a.nick)}" style="padding:4px 8px; font-size:13px; font-weight:700; width:170px;" />
+                <button class="admin-nick-link" type="button" data-open-profile="${esc(id)}">Профиль →</button>
                 ${a.isAdmin ? `<span class="app-status-badge app-status-pending">🛡 АДМИН</span>` : ""}
                 ${isBanned ? `<span class="app-status-badge app-status-rejected">🚫 Бан</span>` : ""}
                 ${id === currentUserId ? `<span class="chip chip-accent">Ты</span>` : ""}
@@ -4306,6 +4322,416 @@
     if ($("dlgCatSelect")) $("dlgCatSelect").innerHTML = opts;
   }
 
+  // ==================== Players Directory & Public Profiles ====================
+  let publicProfiles = [];
+  let activeProfileId = "";
+  let profileEditMode = false;
+  let profileKudosGiven = new Set();
+  let activeProfileComments = [];
+
+  function nickInitials(nick) {
+    const parts = String(nick || "?").trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return String(parts[0] || "?").slice(0, 2).toUpperCase();
+  }
+
+  async function loadPublicProfiles() {
+    if (!sb) {
+      publicProfiles = [];
+      return [];
+    }
+    try {
+      const { data, error } = await sb.rpc("get_public_profiles", {
+        search_q: "",
+        faction_f: "all",
+        lim: 200,
+      });
+      if (error) throw error;
+      publicProfiles = Array.isArray(data) ? data : [];
+    } catch (err) {
+      console.error("get_public_profiles:", err);
+      toast("Не удалось загрузить список игроков");
+    }
+    if (currentUserId) {
+      try {
+        const { data: kd } = await sb
+          .from("profile_kudos")
+          .select("target_id")
+          .eq("author_id", currentUserId);
+        profileKudosGiven = new Set((kd || []).map((r) => r.target_id));
+      } catch (_) {}
+    } else {
+      profileKudosGiven = new Set();
+    }
+    return publicProfiles;
+  }
+
+  async function loadAndRenderPlayers(force = false) {
+    const facSel = $("playersFactionFilter");
+    if (facSel && facSel.options.length <= 1) {
+      facSel.innerHTML =
+        `<option value="all">Все фракции</option>` +
+        FACTIONS.map((f) => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("");
+    }
+    const grid = $("playersGrid");
+    if (grid && (!publicProfiles.length || force)) {
+      grid.innerHTML = `<div class="empty-state">Загрузка игроков...</div>`;
+    }
+    await loadPublicProfiles();
+    renderPlayersGrid();
+  }
+
+  function renderPlayersGrid() {
+    const grid = $("playersGrid");
+    if (!grid) return;
+    const q = normalizeText($("playersSearchInput")?.value || "");
+    const facF = $("playersFactionFilter")?.value || "all";
+    const list = publicProfiles.filter((p) => {
+      if (facF !== "all" && p.faction !== facF) return false;
+      if (!q) return true;
+      const hay = normalizeText(`${p.nick} ${p.rank || ""} ${p.callsign || ""} ${p.discord_tag || ""} ${p.unturned_nick || ""} ${getFaction(p.faction).name}`);
+      return hay.includes(q);
+    });
+    const cntLbl = $("playersCountLbl");
+    if (cntLbl) cntLbl.textContent = `Найдено: ${list.length}`;
+
+    if (!list.length) {
+      grid.innerHTML = `<div class="empty-state">Игроки не найдены</div>`;
+      return;
+    }
+
+    grid.innerHTML = list
+      .map((p) => {
+        const fac = getFaction(p.faction);
+        const roleTxt = p.rank ? `${fac.short} · ${p.rank}` : fac.name;
+        const statusTxt = p.status_text || p.bio || "";
+        return `<button class="player-card" type="button" data-open-profile="${esc(p.id)}">
+          <div class="player-card-top">
+            <div class="player-avatar">${esc(nickInitials(p.nick))}</div>
+            <div style="min-width:0; flex:1;">
+              <div class="player-card-nick">
+                <span>${esc(p.nick)}</span>
+                ${p.is_admin ? `<span class="home-ver-pill">Админ</span>` : ""}
+                ${p.banned ? `<span class="app-status-badge app-status-rejected">Бан</span>` : ""}
+                ${p.id === currentUserId ? `<span class="home-ver-pill neutral">Ты</span>` : ""}
+              </div>
+              <div class="player-card-sub" style="color:${fac.color};">${esc(roleTxt)}${p.callsign ? ` · ${esc(p.callsign)}` : ""}</div>
+            </div>
+          </div>
+          ${statusTxt ? `<div class="player-card-status">${esc(statusTxt.slice(0, 96))}${statusTxt.length > 96 ? "…" : ""}</div>` : ""}
+          <div class="player-card-foot">
+            <span>+rep ${Number(p.kudos_count || 0)}</span>
+            <span>Стена ${Number(p.comments_count || 0)}</span>
+            <span>Тест ${p.quiz_avg ? `${p.quiz_avg}%` : "—"}</span>
+          </div>
+        </button>`;
+      })
+      .join("");
+  }
+
+  async function openProfile(profileId) {
+    activeProfileId = profileId;
+    profileEditMode = false;
+    showView("profile");
+    const host = $("profileContent");
+    if (host) host.innerHTML = `<div class="panel" style="color:var(--text-muted);">Загрузка профиля...</div>`;
+    if (!publicProfiles.length) await loadPublicProfiles();
+    await loadProfileComments(profileId);
+    await renderProfileView(profileId);
+  }
+
+  async function loadProfileComments(profileId) {
+    if (!sb) {
+      activeProfileComments = [];
+      return;
+    }
+    try {
+      const { data, error } = await sb.rpc("get_public_profile_comments", { target_uuid: profileId });
+      if (error) throw error;
+      activeProfileComments = Array.isArray(data) ? data : [];
+    } catch (err) {
+      console.error("get_public_profile_comments:", err);
+      activeProfileComments = [];
+    }
+  }
+
+  async function toggleProfileKudos() {
+    if (!sb) return;
+    if (!currentUserId) {
+      toast("Войди в аккаунт, чтобы поставить +rep");
+      openAuthModal("login");
+      return;
+    }
+    if (!activeProfileId || activeProfileId === currentUserId) return;
+    const has = profileKudosGiven.has(activeProfileId);
+    try {
+      if (has) {
+        const { error } = await sb
+          .from("profile_kudos")
+          .delete()
+          .eq("target_id", activeProfileId)
+          .eq("author_id", currentUserId);
+        if (error) throw error;
+        profileKudosGiven.delete(activeProfileId);
+        const p = publicProfiles.find((x) => x.id === activeProfileId);
+        if (p) p.kudos_count = Math.max(0, Number(p.kudos_count || 0) - 1);
+      } else {
+        const { error } = await sb
+          .from("profile_kudos")
+          .insert({ target_id: activeProfileId, author_id: currentUserId });
+        if (error) throw error;
+        profileKudosGiven.add(activeProfileId);
+        const p = publicProfiles.find((x) => x.id === activeProfileId);
+        if (p) p.kudos_count = Number(p.kudos_count || 0) + 1;
+      }
+      renderProfileView(activeProfileId);
+    } catch (err) {
+      toast("Ошибка при изменении +rep");
+      console.error(err);
+    }
+  }
+
+  function renderProfileView(profileId) {
+    const host = $("profileContent");
+    if (!host) return;
+    const p = publicProfiles.find((x) => x.id === profileId);
+    const editBtn = $("profileEditToggleBtn");
+    const kudosBtn = $("profileKudosBtn");
+    if (!p) {
+      if (editBtn) editBtn.style.display = "none";
+      if (kudosBtn) kudosBtn.style.display = "none";
+      host.innerHTML = `<div class="panel" style="color:var(--text-muted);">Профиль не найден.</div>`;
+      return;
+    }
+
+    const isOwn = Boolean(currentUserId && currentUserId === p.id);
+    const canEdit = isOwn || isAdmin;
+    const fac = getFaction(p.faction);
+    const regDate = p.created_at ? new Date(p.created_at).toLocaleDateString("ru-RU") : "—";
+    const kudosCnt = Number(p.kudos_count || 0);
+    const given = profileKudosGiven.has(p.id);
+
+    if (editBtn) {
+      editBtn.style.display = canEdit ? "inline-flex" : "none";
+      editBtn.textContent = profileEditMode ? "Закрыть правку" : "Редактировать";
+    }
+    if (kudosBtn) {
+      if (isOwn) {
+        kudosBtn.style.display = "none";
+      } else {
+        kudosBtn.style.display = "inline-flex";
+        kudosBtn.textContent = given ? `✓ +rep (${kudosCnt})` : `+rep (${kudosCnt})`;
+        kudosBtn.className = given ? "btn btn-sm btn-ghost" : "btn btn-sm btn-accent";
+      }
+    }
+
+    const contacts = [];
+    if (p.unturned_nick) contacts.push(`<span class="chip">Unturned: <strong>${esc(p.unturned_nick)}</strong></span>`);
+    if (p.callsign) contacts.push(`<span class="chip">Позывной: <strong>${esc(p.callsign)}</strong></span>`);
+    if (p.discord_tag) contacts.push(`<button class="chip chip-btn" type="button" data-prof-copy="${esc(p.discord_tag)}" title="Скопировать Discord">Discord: <strong>${esc(p.discord_tag)}</strong></button>`);
+    if (p.steam_url && /^https?:\/\/(www\.)?steamcommunity\.com\//i.test(p.steam_url)) {
+      contacts.push(`<a class="chip chip-btn" href="${esc(p.steam_url)}" target="_blank" rel="noopener" style="text-decoration:none;">Steam ↗</a>`);
+    }
+
+    const editFormHtml = canEdit && profileEditMode
+      ? `<div class="panel" style="margin-top:14px;">
+          <div class="panel-title"><span>Редактирование профиля</span></div>
+          <form id="profileEditForm">
+            <div class="form-grid" style="margin-bottom:10px;">
+              <div class="field">
+                <label for="pfStatus">Короткий статус</label>
+                <input class="text-ctrl" id="pfStatus" maxlength="80" value="${esc(p.status_text || "")}" placeholder="Например: На патруле PPD" />
+              </div>
+              <div class="field">
+                <label for="pfCallsign">Позывной</label>
+                <input class="text-ctrl" id="pfCallsign" maxlength="32" value="${esc(p.callsign || "")}" placeholder="Например: АЛЬФА-1" />
+              </div>
+              <div class="field">
+                <label for="pfUnturned">Ник в Unturned</label>
+                <input class="text-ctrl" id="pfUnturned" maxlength="40" value="${esc(p.unturned_nick || "")}" placeholder="Точный игровой ник" />
+              </div>
+              <div class="field">
+                <label for="pfDiscord">Discord</label>
+                <input class="text-ctrl" id="pfDiscord" maxlength="40" value="${esc(p.discord_tag || "")}" placeholder="username" />
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:10px;">
+              <label for="pfSteam">Ссылка на Steam (необязательно)</label>
+              <input class="text-ctrl" id="pfSteam" maxlength="200" value="${esc(p.steam_url || "")}" placeholder="https://steamcommunity.com/id/..." />
+            </div>
+            <div class="field" style="margin-bottom:12px;">
+              <label for="pfBio">О себе</label>
+              <textarea class="text-ctrl-area" id="pfBio" maxlength="500" placeholder="Пара слов о себе, опыте во фракциях или роли на сервере...">${esc(p.bio || "")}</textarea>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:8px;">
+              <button class="btn btn-sm btn-ghost" type="button" id="pfCancelBtn">Отмена</button>
+              <button class="btn btn-accent" type="submit">Сохранить профиль</button>
+            </div>
+          </form>
+        </div>`
+      : "";
+
+    const commentsHtml = activeProfileComments.length
+      ? activeProfileComments
+          .map((c) => {
+            const cDate = new Date(c.created_at).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+            const canDel = currentUserId && (c.author_id === currentUserId || p.id === currentUserId || isAdmin);
+            const cFac = getFaction(c.author_faction);
+            return `<div class="wall-comment">
+              <div class="wall-comment-head">
+                <div>
+                  <button class="wall-author-btn" type="button" data-open-profile="${esc(c.author_id)}" style="color:${cFac.color};">${esc(c.author_nick)}</button>
+                  ${c.author_is_admin ? `<span class="home-ver-pill" style="margin-left:4px;">Админ</span>` : ""}
+                  <span style="color:var(--text-dim); margin-left:6px; font-size:11px;">${esc(cDate)}</span>
+                </div>
+                ${canDel ? `<button class="btn btn-sm btn-ghost" type="button" data-del-pcomment="${esc(c.id)}" style="padding:2px 7px; font-size:11px;">Удалить</button>` : ""}
+              </div>
+              <div class="wall-comment-body">${esc(c.body)}</div>
+            </div>`;
+          })
+          .join("")
+      : `<div style="color:var(--text-dim); font-size:13px; margin-top:8px;">На стене пока пусто — оставь первую запись.</div>`;
+
+    const wallComposer = currentUserId
+      ? `<form id="profileCommentForm" style="display:flex; gap:8px; margin-top:6px;">
+          <input class="text-ctrl" id="profileCommentInput" maxlength="400" placeholder="Написать на стене игрока..." required style="flex:1;" />
+          <button class="btn btn-sm btn-accent" type="submit">Отправить</button>
+        </form>`
+      : `<div style="font-size:12.5px; color:var(--text-muted); margin-top:6px;"><a href="#" id="profileSignInToComment">Войди в аккаунт</a>, чтобы писать на стене и ставить +rep.</div>`;
+
+    const adminActions = isAdmin && !isOwn
+      ? `<button class="btn btn-sm btn-ghost" type="button" id="profileOpenAdminBtn">Управлять в админке →</button>`
+      : "";
+
+    host.innerHTML = `
+      <div class="panel">
+        <div class="profile-hero">
+          <div class="profile-hero-left">
+            <div class="player-avatar lg">${esc(nickInitials(p.nick))}</div>
+            <div style="min-width:0; flex:1;">
+              <h1 class="profile-nick">
+                <span>${esc(p.nick)}</span>
+                ${p.is_admin ? `<span class="home-ver-pill">Админ</span>` : ""}
+                ${p.banned ? `<span class="app-status-badge app-status-rejected">Заблокирован</span>` : ""}
+              </h1>
+              <div class="profile-role-line" style="color:${fac.color};">${esc(fac.name)}${p.rank ? ` · ${esc(p.rank)}` : ""}</div>
+              ${p.status_text ? `<div class="profile-status-line">${esc(p.status_text)}</div>` : ""}
+              ${contacts.length ? `<div class="profile-contacts-row">${contacts.join("")}</div>` : ""}
+            </div>
+          </div>
+          ${adminActions}
+        </div>
+        <div class="profile-metrics">
+          <span>+rep: <strong>${kudosCnt}</strong></span>
+          <span>·</span>
+          <span>Тесты: <strong>${p.quiz_avg ? `${p.quiz_avg}% (${p.quiz_topics_count})` : "—"}</strong></span>
+          <span>·</span>
+          <span>Избранное: <strong>${Number(p.favorites_count || 0)}</strong></span>
+          <span>·</span>
+          <span>На портале с <strong>${esc(regDate)}</strong></span>
+        </div>
+      </div>
+
+      ${editFormHtml}
+
+      <div class="profile-grid-2">
+        <div class="panel">
+          <div class="panel-title"><span>Стена</span><span style="font-size:12px; color:var(--text-dim);">${activeProfileComments.length}</span></div>
+          ${wallComposer}
+          ${commentsHtml}
+        </div>
+        <div class="panel">
+          <div class="panel-title"><span>О себе</span></div>
+          <div style="font-size:13.5px; color:${p.bio ? "var(--text-muted)" : "var(--text-dim)"}; white-space:pre-wrap; line-height:1.55;">
+            ${p.bio ? esc(p.bio) : (canEdit ? "Пока пусто. Нажми «Редактировать», чтобы рассказать о себе и указать контакты." : "Пользователь пока ничего не указал о себе.")}
+          </div>
+        </div>
+      </div>
+    `;
+
+    host.querySelectorAll("[data-prof-copy]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const val = b.dataset.profCopy || "";
+        try { await navigator.clipboard.writeText(val); } catch (_) {}
+        toast(`Скопировано: ${val}`);
+      });
+    });
+    $("profileSignInToComment")?.addEventListener("click", (e) => {
+      e.preventDefault();
+      openAuthModal("login");
+    });
+    $("profileOpenAdminBtn")?.addEventListener("click", () => {
+      showView("admin");
+      document.querySelector('[data-adm-tab="accounts"]')?.click();
+    });
+    $("pfCancelBtn")?.addEventListener("click", () => {
+      profileEditMode = false;
+      renderProfileView(profileId);
+    });
+    $("profileEditForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const steamVal = ($("pfSteam")?.value || "").trim();
+      if (steamVal && !/^https?:\/\/(www\.)?steamcommunity\.com\//i.test(steamVal)) {
+        toast("Ссылка Steam должна начинаться с https://steamcommunity.com/");
+        return;
+      }
+      const patch = {
+        status_text: ($("pfStatus")?.value || "").trim().slice(0, 80),
+        callsign: ($("pfCallsign")?.value || "").trim().slice(0, 32),
+        unturned_nick: ($("pfUnturned")?.value || "").trim().slice(0, 40),
+        discord_tag: ($("pfDiscord")?.value || "").trim().slice(0, 40),
+        steam_url: steamVal.slice(0, 200),
+        bio: ($("pfBio")?.value || "").trim().slice(0, 500),
+      };
+      try {
+        const { error } = await sb.from("profiles").update(patch).eq("id", p.id);
+        if (error) throw error;
+        Object.assign(p, patch);
+        profileEditMode = false;
+        toast("Профиль обновлён");
+        renderProfileView(p.id);
+      } catch (err) {
+        console.error("profile update:", err);
+        toast("Не удалось сохранить профиль");
+      }
+    });
+    $("profileCommentForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const inp = $("profileCommentInput");
+      const body = (inp?.value || "").trim();
+      if (!body || !currentUserId) return;
+      try {
+        const { error } = await sb
+          .from("profile_comments")
+          .insert({ target_id: p.id, author_id: currentUserId, body: body.slice(0, 400) });
+        if (error) throw error;
+        p.comments_count = Number(p.comments_count || 0) + 1;
+        await loadProfileComments(p.id);
+        renderProfileView(p.id);
+        toast("Запись добавлена");
+      } catch (err) {
+        console.error("comment insert:", err);
+        toast("Не удалось отправить комментарий");
+      }
+    });
+    host.querySelectorAll("[data-del-pcomment]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const cid = btn.dataset.delPcomment;
+        try {
+          const { error } = await sb.from("profile_comments").delete().eq("id", cid);
+          if (error) throw error;
+          p.comments_count = Math.max(0, Number(p.comments_count || 0) - 1);
+          await loadProfileComments(p.id);
+          renderProfileView(p.id);
+          toast("Комментарий удалён");
+        } catch (err) {
+          console.error("comment delete:", err);
+          toast("Не удалось удалить комментарий");
+        }
+      });
+    });
+  }
+
   // Bind UI Events
   function bindEvents() {
     $("menuToggleBtn").addEventListener("click", () => {
@@ -4313,7 +4739,40 @@
     });
     $("sidebarBackdrop").addEventListener("click", closeMobileSidebar);
     $("brandHomeBtn").addEventListener("click", () => showView("home"));
-    $("userProfileBtn").addEventListener("click", () => showView("settings"));
+    $("userProfileBtn").addEventListener("click", () => {
+      if (currentUserId) openProfile(currentUserId);
+      else showView("settings");
+    });
+    $("playersRefreshBtn")?.addEventListener("click", () => loadAndRenderPlayers(true));
+    $("playersSearchInput")?.addEventListener("input", renderPlayersGrid);
+    $("playersFactionFilter")?.addEventListener("change", renderPlayersGrid);
+    $("profileBackBtn")?.addEventListener("click", () => showView("players"));
+    $("profileCopyLinkBtn")?.addEventListener("click", async () => {
+      if (!activeProfileId) return;
+      const shareUrl = `${window.location.origin}${window.location.pathname}?profile=${encodeURIComponent(activeProfileId)}`;
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+      } catch (_) {
+        const ta = document.createElement("textarea");
+        ta.value = shareUrl;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      toast("Ссылка на профиль скопирована");
+    });
+    $("profileEditToggleBtn")?.addEventListener("click", () => {
+      profileEditMode = !profileEditMode;
+      if (activeProfileId) renderProfileView(activeProfileId);
+    });
+    $("profileKudosBtn")?.addEventListener("click", toggleProfileKudos);
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-open-profile]");
+      if (btn && btn.dataset.openProfile) {
+        openProfile(btn.dataset.openProfile);
+      }
+    });
     $("headerAuthBtn").addEventListener("click", () => {
       if (currentUserId && accounts[currentUserId]) logoutAccount();
       else openAuthModal("login");
@@ -5253,6 +5712,10 @@
       runSearchUI("");
       // Скрытый вход для первичной настройки личного аккаунта администратора
       const params = new URLSearchParams(window.location.search);
+      const profileParam = params.get("profile");
+      if (profileParam && /^[0-9a-f-]{36}$/i.test(profileParam)) {
+        openProfile(profileParam);
+      }
       if (params.get("admin") === "setup") {
         if (sb) {
           toast("Для Supabase выдай себе права администратора SQL-командой из supabase_schema.sql", 5000);
