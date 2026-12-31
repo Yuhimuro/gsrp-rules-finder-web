@@ -272,7 +272,7 @@
     const clean = String(nickOrEmail || "").trim().toLowerCase();
     if (clean.includes("@")) return clean;
     const h = await hashPassword(clean, "gsrp_codex_id_v1");
-    return `u_${h.slice(0, 20)}@users.example.com`;
+    return `u_${h.slice(0, 20)}@gsrp-codex.internal`;
   }
 
   function dataUrlToBlob(dataUrl) {
@@ -3005,22 +3005,23 @@
       }
       if (sb) {
         try {
-          const email = await nickToAuthEmail(nick);
-          const { data, error } = await sb.auth.signUp({
-            email,
-            password: pass,
-            options: { data: { nick } },
+          const resp = await fetch(`${SB_CFG.url}/functions/v1/auth-register`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              apikey: SB_CFG.anonKey,
+            },
+            body: JSON.stringify({ nick, password: pass }),
           });
-          if (error) {
-            showAuthError(
-              error.message.toLowerCase().includes("already registered")
-                ? "Такой ник уже зарегистрирован — войди во вкладке «Вход»."
-                : error.message
-            );
+          const payload = await resp.json().catch(() => ({}));
+          if (!resp.ok) {
+            showAuthError(payload.error || "Ошибка регистрации.");
             return;
           }
-          if (!data?.session) {
-            showAuthError("Регистрация создана, но в Supabase включено подтверждение почты. Отключи Confirm email в Authentication → Providers → Email.");
+          const email = payload.email || (await nickToAuthEmail(nick));
+          const { error: loginErr } = await sb.auth.signInWithPassword({ email, password: pass });
+          if (loginErr) {
+            showAuthError(loginErr.message || "Аккаунт создан, но не удалось войти автоматически.");
             return;
           }
           await sbSyncSession();
