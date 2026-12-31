@@ -6,7 +6,7 @@
   <title>GSRP Codex — Кодекс, правила, карты и тесты Genius Sculptor RolePlay</title>
   <meta name="description" content="GSRP Codex — единый портал правил, уставов, законов, карт зон и тестов для Genius Sculptor RolePlay." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23facc15'/%3E%3Cstop offset='1' stop-color='%23b45309'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%230d1424'/%3E%3Cpath d='M32 10l18 7v14c0 12-7.5 20.5-18 24-10.5-3.5-18-12-18-24V17l18-7z' fill='url(%23g)'/%3E%3Ctext x='32' y='40' font-size='18' font-weight='800' text-anchor='middle' fill='%230b1120' font-family='Arial'%3EGS%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=20261231_2" />
+  <link rel="stylesheet" href="style.css?v=20261231_3" />
 </head>
 <body data-theme="gold">
   <div id="loader" class="loader-overlay">
@@ -277,6 +277,49 @@
         <div id="changelogList"></div>
       </section>
 
+      <!-- Админ-панель заявок и базы аккаунтов -->
+      <section class="view" id="view-admin">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h1 class="page-hero-title">🛡 Админ-панель — Заявки и база</h1>
+            <p class="page-sub" style="margin:10px 0 0;">Рассматривай скриншоты из Unturned, управляй базой аккаунтов, ролями, блокировками и резервными копиями.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-sm btn-ghost" id="adminExportBtn">⬇ Экспорт базы</button>
+            <label class="btn btn-sm btn-ghost" style="cursor:pointer;">
+              ⬆ Импорт базы
+              <input type="file" id="adminImportInput" accept="application/json,.json" style="display:none;" />
+            </label>
+            <button class="btn btn-sm btn-ghost" id="adminLogoutBtn">Выйти из админки</button>
+          </div>
+        </div>
+
+        <div class="stats-row" id="adminStatsRow"></div>
+
+        <div class="chips-row" style="margin-bottom:14px;">
+          <button class="btn btn-sm btn-accent" data-admin-flt="pending">⏳ На рассмотрении</button>
+          <button class="btn btn-sm btn-ghost" data-admin-flt="approved">✅ Одобренные</button>
+          <button class="btn btn-sm btn-ghost" data-admin-flt="rejected">❌ Отклонённые</button>
+          <button class="btn btn-sm btn-ghost" data-admin-flt="all">Все заявки</button>
+        </div>
+
+        <div id="adminAppsList"></div>
+
+        <div class="panel" style="margin-top:18px;">
+          <div class="panel-title">
+            <span>👥 База аккаунтов</span>
+            <span id="adminAccCountLbl" style="font-size:12px; color:var(--text-dim);"></span>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+            <input class="text-ctrl" id="adminAccSearch" placeholder="Поиск по нику или званию..." style="flex:1; min-width:200px;" />
+            <select class="select-ctrl" id="adminAccFacFilter">
+              <option value="all">Все фракции</option>
+            </select>
+          </div>
+          <div id="adminAccountsList"></div>
+        </div>
+      </section>
+
       <!-- Настройки -->
       <section class="view" id="view-settings">
         <h1 class="page-hero-title" style="margin-bottom:18px;">⚙ Настройки портала</h1>
@@ -297,20 +340,75 @@
             </div>
             <div class="field">
               <label for="setUserFaction">Фракция / статус</label>
-              <select class="select-ctrl" id="setUserFaction"></select>
+              <select class="select-ctrl" id="setUserFaction" disabled></select>
+              <small class="field-lock-hint" id="hintUserFaction">Выдаётся администратором по заявке</small>
             </div>
             <div class="field" id="setRankField">
-              <label for="setUserRank">Звание / должность (по фракции)</label>
-              <select class="select-ctrl" id="setUserRank"></select>
+              <label for="setUserRank">Звание / должность</label>
+              <select class="select-ctrl" id="setUserRank" disabled></select>
+              <small class="field-lock-hint" id="hintUserRank">Выдаётся администратором по заявке</small>
             </div>
           </div>
           <div style="display:flex; justify-content:flex-end; margin-top:14px;">
-            <button class="btn btn-accent" id="saveAccountBtn">✓ Сохранить аккаунт и фракцию</button>
+            <button class="btn btn-accent" id="saveAccountBtn">✓ Сохранить профиль</button>
           </div>
           <div style="margin-top:14px;" id="savedAccountsWrap"></div>
           <small style="display:block; margin-top:10px; color:var(--text-dim);">
-            ℹ️ Сейчас аккаунты хранятся локально в браузере (<code>localStorage</code>, пароль защищён salted SHA-256). У каждого аккаунта своё избранное, рекорды тестов, тема и меню фракции.
+            ℹ️ Сейчас аккаунты, заявки и скриншоты хранятся локально в браузере (<code>localStorage</code>, пароль защищён salted SHA-256). Чтобы заявки с других ПК/телефонов автоматически прилетали тебе, позже можно бесплатно подключить Supabase или Discord Webhook.
           </small>
+        </div>
+
+        <!-- Заявка на фракцию и звание -->
+        <div class="panel" id="factionApplyPanel">
+          <div class="panel-title">
+            <span>📨 Заявка на фракцию и звание</span>
+            <span id="applyMyStatusBadge"></span>
+          </div>
+          <div id="applyGuestNotice" style="color:var(--text-muted); font-size:13px; display:none;">
+            Сначала <a href="#" id="applySignInLink">войди или зарегистрируйся</a> (при регистрации выдаётся статус <strong>Гражданский</strong>), после этого можно подать заявку на фракцию со скриншотом ника из Unturned.
+          </div>
+          <form id="factionApplyForm">
+            <div id="applyLastResult" style="margin-bottom:12px;"></div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="applyFaction">Желаемая фракция</label>
+                <select class="select-ctrl" id="applyFaction" required></select>
+              </div>
+              <div class="field">
+                <label for="applyRank">Звание / должность</label>
+                <select class="select-ctrl" id="applyRank" required></select>
+              </div>
+              <div class="field">
+                <label for="applyUnturnedNick">Ник в игре Unturned</label>
+                <input class="text-ctrl" id="applyUnturnedNick" placeholder="Точный ник в Unturned" required />
+              </div>
+              <div class="field">
+                <label for="applyComment">Комментарий (необязательно)</label>
+                <input class="text-ctrl" id="applyComment" placeholder="Кто принял, позывной и т.п." />
+              </div>
+            </div>
+            <div class="field" style="margin-top:12px;">
+              <label for="applyScreenshot">Скриншот твоего ника в игре Unturned *</label>
+              <input class="text-ctrl" id="applyScreenshot" type="file" accept="image/*" required />
+              <small style="color:var(--text-dim);">Изображение автоматически сжимается в браузере (JPG/PNG/WEBP).</small>
+              <div class="shot-preview-wrap" id="applyShotPreviewWrap">
+                <img class="shot-preview-img" id="applyShotPreviewImg" src="" alt="Предпросмотр скриншота" />
+                <div style="font-size:12px; color:var(--text-muted);" id="applyShotInfo"></div>
+              </div>
+            </div>
+            <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+              <button class="btn btn-accent" type="submit">📤 Отправить заявку на рассмотрение</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Вход / настройка администратора -->
+        <div class="panel">
+          <div class="panel-title">
+            <span>🛡 Панель администратора (рассмотрение заявок)</span>
+            <button class="btn btn-sm btn-accent" id="openAdminPanelBtn" style="display:none;">Открыть заявки →</button>
+          </div>
+          <div id="adminAccessBody"></div>
         </div>
 
         <div class="panel">
@@ -339,7 +437,7 @@
           <div>
             <div style="font-weight:700; font-size:14.5px; color:var(--accent); margin-bottom:4px;">🤖 ИИ-чат доступен только в приложении для ПК</div>
             <div style="font-size:13px; color:var(--text-muted);">
-              Локальные модели (Ollama), облачные ИИ-API, голосовой захват из Discord и оверлей поверх игры работают в десктопной версии <strong>GSRP Rules Finder v1.0.0</strong>.
+              Локальные модели (Ollama), облачные ИИ-API, голосовой захват из Discord и оверлей поверх игры работают в десктопной версии <strong>GSRP Rules Finder v1.0.1</strong>.
             </div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -386,15 +484,11 @@
           <label for="regPass">Пароль (от 4 символов)</label>
           <input class="text-ctrl" id="regPass" type="password" placeholder="Придумай пароль" autocomplete="new-password" required minlength="4" />
         </div>
-        <div class="field" style="margin-bottom:12px;">
-          <label>Выбери статус / фракцию</label>
-          <div class="faction-grid" id="regFactionGrid"></div>
+        <div class="panel" style="padding:10px 12px; margin-bottom:14px; background:var(--bg-input); font-size:12.5px; color:var(--text-muted); border-left:3px solid var(--accent-line);">
+          👤 При регистрации выдаётся статус <strong style="color:var(--accent);">Гражданский</strong>.<br>
+          Чтобы получить фракцию и звание, после входа перейди в <strong>Настройки → Заявка на фракцию</strong> и прикрепи скриншот ника из <strong>Unturned</strong>.
         </div>
-        <div class="field" id="regRankWrap" style="margin-bottom:14px; display:none;">
-          <label for="regRank">Звание / должность (по фракции)</label>
-          <select class="select-ctrl" id="regRank"></select>
-        </div>
-        <button class="btn btn-accent" type="submit" style="width:100%;">Создать аккаунт и войти</button>
+        <button class="btn btn-accent" type="submit" style="width:100%;">Создать аккаунт (Гражданский)</button>
       </form>
 
       <div class="auth-error" id="authError"></div>
@@ -419,6 +513,6 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script src="app.js?v=20261231_2"></script>
+  <script src="app.js?v=20261231_3"></script>
 </body>
 </html>
