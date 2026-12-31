@@ -834,15 +834,40 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 8px;
 }
 .dlg-results-list .rule-card {
   background: var(--bg-card);
-  padding: 11px 14px;
+  padding: 10px 13px;
+}
+.dlg-results-list .rule-top {
+  margin-bottom: 4px;
+}
+.dlg-results-list .rule-crumb {
+  margin-bottom: 4px;
+}
+.dlg-results-list .rule-sanction,
+.dlg-results-list .rule-reason {
+  margin-top: 5px;
 }
 .msg-ai.msg-search {
-  max-width: 96%;
+  max-width: 98%;
   width: 100%;
+  white-space: normal;
+  padding: 12px 14px;
+}
+.msg-user {
+  white-space: normal;
+  padding: 9px 13px;
+}
+.msg-user .msg-hdr {
+  margin-bottom: 3px;
+}
+.msg-ai.msg-search .rule-body {
+  white-space: pre-wrap;
+}
+.msg-ai.msg-search .msg-hdr {
+  margin-bottom: 4px;
 }
 .msg-time {
   font-weight: 400;
