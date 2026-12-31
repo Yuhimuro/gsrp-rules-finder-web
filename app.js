@@ -2027,12 +2027,19 @@
       });
     });
 
-    $("homeStats").innerHTML = `
-      <div class="stat-chip"><span class="stat-val">${DATA.pages.length}</span><span class="stat-lbl">документов в базе</span></div>
-      <div class="stat-chip"><span class="stat-val">${DATA.rules.length}</span><span class="stat-lbl">правил и статей</span></div>
-      <div class="stat-chip"><span class="stat-val">${state.favorites.length}</span><span class="stat-lbl">в избранном</span></div>
-      <div class="stat-chip"><span class="stat-val">v${esc(DATA.app_version || "1.0.0")}</span><span class="stat-lbl">актуальный релиз</span></div>
-    `;
+    const statsEl = $("homeStats");
+    if (statsEl) {
+      statsEl.innerHTML = `
+        <div class="stat-chip"><span class="stat-val">${DATA.pages.length}</span><span class="stat-lbl">документов в базе</span></div>
+        <div class="stat-chip"><span class="stat-val">${DATA.rules.length}</span><span class="stat-lbl">правил и статей</span></div>
+        <div class="stat-chip"><span class="stat-val">${state.favorites.length}</span><span class="stat-lbl">в избранном</span></div>
+        <div class="stat-chip"><span class="stat-val">v${esc(DATA.app_version || "1.0.0")}</span><span class="stat-lbl">актуальный релиз</span></div>
+      `;
+    }
+    const metaInline = $("homeMetaInline");
+    if (metaInline) {
+      metaInline.textContent = `· ${DATA.pages.length} документов · ${DATA.rules.length} правил · v${DATA.app_version || "1.0.2"}`;
+    }
 
     const latestCloud = cloudAnnouncements.find((n) => n.pinned) || cloudAnnouncements[0];
     const latest = latestCloud
